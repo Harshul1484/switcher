@@ -28,6 +28,11 @@ const profileDir = (name) => path.join(root(), name);
 const activeCredsFile = () => path.join(os.homedir(), '.claude', '.credentials.json');
 const activeConfigFile = () => path.join(os.homedir(), '.claude.json');
 const keyOf = (o) => (o?.accountUuid ? `${o.accountUuid}|${o.organizationUuid}` : null);
+// Which account a login belongs to. Some Claude Code versions leave accountUuid out of the login itself; the account
+// info next to it in .claude.json (oauthAccount) always has it.
+const accountKey = (oauth, configFile) => (oauth ? keyOf(oauth) || keyOf(readJson(configFile)?.oauthAccount) : null);
+const activeKey = () => accountKey(activeOauth(), activeConfigFile());
+const profileKey = (name, oauth) => accountKey(oauth, path.join(profileDir(name), '.claude.json'));
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
 function parseObj(raw, what) {
@@ -66,11 +71,12 @@ function kcRead(service) {
 }
 
 function kcWrite(service, account, json) {
-  // Hex via stdin, like Claude Code does, so the secret never appears in the process list.
-  const line = `add-generic-password -U -a "${account}" -s "${service}" -X "${Buffer.from(json).toString('hex')}"\n`;
-  // shortcut: `security -i` reads lines up to ~4KB; bigger blobs need Claude Code's multi-item format, which we refuse to fake.
-  if (line.length > 4000) throw new Error('Credentials too large for one Keychain item; nothing was changed.');
-  cp.execFileSync('security', ['-i'], { input: line, stdio: ['pipe', 'ignore', 'pipe'] });
+  // Exactly as Claude Code writes it: hex on stdin, so the secret stays out of the process list; `security -i` only reads
+  // lines up to ~4KB, so a bigger login (MCP sign-ins add up fast) goes in as arguments instead, as Claude Code does too.
+  const hex = Buffer.from(json).toString('hex');
+  const line = `add-generic-password -U -a "${account}" -s "${service}" -X "${hex}"\n`;
+  if (line.length <= 4032) cp.execFileSync('security', ['-i'], { input: line, stdio: ['pipe', 'ignore', 'pipe'] });
+  else cp.execFileSync('security', ['add-generic-password', '-U', '-a', account, '-s', service, '-X', hex], { stdio: ['ignore', 'ignore', 'pipe'] });
   if (kcRead(service)?.raw !== json) throw new Error('Keychain write did not stick; restore from the latest backup if needed.');
 }
 
@@ -108,7 +114,7 @@ const readJsonStr = (s) => { try { return JSON.parse(s); } catch { return null; 
 
 function list() {
   fs.mkdirSync(root(), { recursive: true, mode: 0o700 });
-  const activeKey = keyOf(activeOauth());
+  const current = activeKey();
   const { accounts = {}, order = [] } = readConfig();
   const profiles = names().map((name) => {
     const p = loadProfile(name);
@@ -121,13 +127,13 @@ function list() {
       ready: !!p,
       email: p?.account?.emailAddress || '',
       org: p?.account?.organizationName || '',
-      active: !!p && activeKey !== null && keyOf(p.oauth) === activeKey,
+      active: !!p && current !== null && profileKey(name, p.oauth) === current,
     };
   });
   // Pinned first, then the user's order, then new accounts by name.
   const rank = (n) => (order.includes(n) ? order.indexOf(n) : Infinity);
   profiles.sort((a, b) => b.pinned - a.pinned || rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
-  const activeEmail = activeKey && (readJson(activeConfigFile())?.oauthAccount?.emailAddress || 'unknown account');
+  const activeEmail = current && (readJson(activeConfigFile())?.oauthAccount?.emailAddress || 'unknown account');
   return { activeEmail, profiles };
 }
 
@@ -177,13 +183,12 @@ function backup(rawCreds) {
 }
 
 // Refresh tokens rotate, so the outgoing account's newest tokens must go back into its profile.
-function syncBack(oauth) {
-  const k = keyOf(oauth);
-  if (!k) return;
+function syncBack(oauth, k) {
+  if (!oauth || !k) return;
   for (const name of names()) {
     const f = path.join(profileDir(name), '.credentials.json');
     const saved = readJson(f);
-    if (keyOf(saved?.claudeAiOauth) === k) writeAtomic(f, JSON.stringify({ ...saved, claudeAiOauth: oauth }));
+    if (profileKey(name, saved?.claudeAiOauth) === k) writeAtomic(f, JSON.stringify({ ...saved, claudeAiOauth: oauth }));
   }
 }
 
@@ -196,7 +201,7 @@ function use(name) {
   const config = fs.existsSync(activeConfigFile()) ? parseObj(fs.readFileSync(activeConfigFile(), 'utf8'), '~/.claude.json') : {};
 
   const backupDir = backup(cur?.raw);
-  syncBack(curCreds.claudeAiOauth);
+  syncBack(curCreds.claudeAiOauth, activeKey());
   const target = loadProfile(name); // re-read: syncBack may have just refreshed it
   writeActiveCreds(JSON.stringify({ ...curCreds, claudeAiOauth: target.oauth }), cur?.account);
   if (target.account) config.oauthAccount = target.account;
@@ -292,13 +297,14 @@ async function fetchUsage(name) {
   let oauth = saved?.claudeAiOauth;
   if (!oauth) throw new Error(`"${name}" has no saved login yet.`);
   const active = activeOauth();
-  const isActive = keyOf(oauth) && keyOf(active) === keyOf(oauth);
+  const mine = profileKey(name, oauth);
+  const isActive = mine !== null && mine === activeKey();
   if (isActive) {
     // Claude Code owns the active login: use its freshest token and never refresh it ourselves (that would log it out).
     // Claude Code also keeps this account's usage on disk; reuse it when fresh instead of asking Anthropic again.
     oauth = active;
     const cc = readJson(activeConfigFile())?.cachedUsageUtilization;
-    const ccMine = cc?.accountUuid === oauth.accountUuid && cc.utilization;
+    const ccMine = !!cc?.accountUuid && mine.startsWith(`${cc.accountUuid}|`) && cc.utilization; // mine = "<accountUuid>|<org>"
     if (ccMine && (expired(oauth) || Date.now() - cc.fetchedAtMs < USAGE_GAP)) return shapeUsage(cc.utilization, oauth);
     if (expired(oauth)) throw new Error('Usage shows once Claude Code runs again.');
   }
@@ -432,7 +438,8 @@ async function startSession(name) {
   const f = path.join(dir, '.credentials.json');
   const p = loadProfile(name);
   if (!p) throw new Error(`"${name}" has no saved login yet.`);
-  const active = !!keyOf(p.oauth) && keyOf(p.oauth) === keyOf(activeOauth());
+  const mine = profileKey(name, p.oauth);
+  const active = mine !== null && mine === activeKey();
   const env = { ...process.env };
   delete env.CLAUDECODE;
   // The active login lives in Claude Code's default location and only Claude Code may refresh it; others run from their profile.
@@ -479,4 +486,5 @@ const api = { use: serial(use), remove: serial(remove), relogin: serial(relogin)
 module.exports = {
   list, startLogin, ...api, retryUsage, getSessions, setSessions, keepSessions,
   getSettings, setSettings, setAccountMeta, reorder, bestAccount, usageAlerts, LABEL_COLORS,
+  kcWrite, // for the tests; the app only calls it on macOS
 };

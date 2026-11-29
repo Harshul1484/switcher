@@ -299,3 +299,63 @@ test('notifications fire only when a threshold is crossed', () => {
   assert.deepEqual(kinds(r(100, 50), r(3, 50)), ['sessionReset']);
   assert.match(core.usageAlerts('work', r(90, 50), r(100, 50))[0].text, /^work reached its session limit\. It resets in 1 hr \d+ min\.$/);
 });
+
+test('accounts are told apart by .claude.json when the login has no accountUuid (some Claude Code versions)', fileOnly, async () => {
+  const c = fresh();
+  const bare = (token, extra = {}) => ({ accessToken: token, refreshToken: token, expiresAt: Date.now() + 864e5, ...extra });
+  const who = (id, email) => ({ oauthAccount: { accountUuid: id, organizationUuid: 'org', emailAddress: email } });
+  put('.claude-profiles/a/.credentials.json', { claudeAiOauth: bare('a-old') });
+  put('.claude-profiles/a/.claude.json', who('A', 'a@x'));
+  put('.claude-profiles/b/.credentials.json', { claudeAiOauth: bare('b1', { expiresAt: 0 }) });
+  put('.claude-profiles/b/.claude.json', who('B', 'b@x'));
+  put('.claude/.credentials.json', { claudeAiOauth: bare('a-new'), mcpOAuth: { srv: 1 } }); // a is active; its token has rotated
+  put('.claude.json', who('A', 'a@x'));
+
+  const l = c.list();
+  assert.equal(l.activeEmail, 'a@x');
+  assert.deepEqual(l.profiles.map((p) => [p.name, p.active]), [['a', true], ['b', false]]);
+
+  await c.use('b');
+  assert.equal(j('.claude-profiles/a/.credentials.json').claudeAiOauth.accessToken, 'a-new', 'the outgoing rotated tokens are saved');
+  assert.deepEqual(j('.claude/.credentials.json').mcpOAuth, { srv: 1 });
+  assert.deepEqual(c.list().profiles.map((p) => [p.name, p.active]), [['a', false], ['b', true]]);
+
+  // b is now the active login, with an expired token: refreshing it here would log Claude Code out.
+  const calls = [];
+  global.fetch = async (url) => { calls.push(url); return new Response('{}'); };
+  await assert.rejects(c.usage('b'), /once Claude Code runs again/);
+  assert.ok(!calls.some((u) => u.includes('/oauth/token')), 'the active login is never refreshed');
+});
+
+test('macOS Keychain writes go through stdin while short and as arguments for big logins, like Claude Code; read back after', () => {
+  const cp = require('child_process');
+  const real = cp.execFileSync;
+  let stored = null;
+  const calls = [];
+  cp.execFileSync = (cmd, args, opts = {}) => {
+    calls.push({ cmd, args, input: opts.input });
+    if (args[0] === '-i') stored = Buffer.from(/-X "([0-9a-f]+)"/.exec(opts.input)[1], 'hex').toString();
+    else if (args[0] === 'add-generic-password') stored = Buffer.from(args[args.indexOf('-X') + 1], 'hex').toString();
+    else if (args[0] === 'find-generic-password') return stored;
+    return '';
+  };
+  try {
+    const small = JSON.stringify({ claudeAiOauth: { accessToken: 'x'.repeat(300) } });
+    core.kcWrite('Claude Code-credentials', 'claude-code-user', small);
+    assert.deepEqual([calls[0].cmd, calls[0].args], ['security', ['-i']], 'a short login goes in on stdin');
+    assert.equal(stored, small);
+
+    calls.length = 0;
+    const big = JSON.stringify({ claudeAiOauth: { accessToken: 'x'.repeat(300) }, mcpOAuth: { srv: 'y'.repeat(11000) } }); // 26 MCP sign-ins is ~11 KB
+    core.kcWrite('Claude Code-credentials', 'claude-code-user', big);
+    assert.equal(calls[0].args[0], 'add-generic-password', 'too long for one stdin line: passed as arguments');
+    assert.equal(calls[0].input, undefined);
+    assert.equal(stored, big);
+
+    stored = 'something else'; // a write that doesn't stick is reported, not ignored
+    cp.execFileSync = (cmd, args) => (args[0] === 'find-generic-password' ? 'something else' : '');
+    assert.throws(() => core.kcWrite('Claude Code-credentials', 'claude-code-user', small), /did not stick/);
+  } finally {
+    cp.execFileSync = real;
+  }
+});
