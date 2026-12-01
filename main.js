@@ -298,6 +298,7 @@ const api = {
   fitTray: (h) => { if (!trayPop || !Number.isFinite(h)) return; trayPop.setSize(340, Math.round(Math.min(Math.max(h, 120), 640))); placeTrayPopup(); },
   quit: () => { quitting = true; app.quit(); },
   showMain: showWindow,
+  notes: () => require('./release-notes.json'),
   update: () => ({ current: app.getVersion(), ...update }),
   checkUpdate: () => { // Settings → Check for updates
     if (!app.isPackaged) return { current: app.getVersion(), state: 'dev' };

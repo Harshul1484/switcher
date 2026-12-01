@@ -393,6 +393,43 @@ setInterval(render, 60e3); // keep "Resets in ..." countdowns current
 setInterval(() => loadUsage(true), 5 * 60e3);
 setInterval(() => { loadSessions(); loadUpdate(); }, 30e3);
 window.addEventListener('focus', refresh);
+// --- What's new: a side panel with the release notes (release-notes.json). It opens by itself once after an update. ---
+const SEEN = 'whatsNewSeen';
+const lsGet = () => { try { return localStorage.getItem(SEEN); } catch { return undefined; } };
+let notes = [], unseen = new Set();
+function renderNotes() {
+  $('notesBody').replaceChildren(...notes.map((n) => el('article', { className: 'note' },
+    el('h4', {}, n.title, unseen.has(n.id) ? el('i', { className: 'new-dot', title: 'New since you last looked' }) : ''),
+    el('small', { textContent: new Date(`${n.date}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) }),
+    ...n.items.map((i) => el('p', {}, el('span', { className: `note-tag ${i.tag.toLowerCase()}`, textContent: i.tag }), i.text)))));
+}
+function openNotes(byUser = true) { // byUser: a click opened it, so focus goes in; an update opening it must not grab focus
+  renderNotes();
+  $('notes').classList.add('open'); $('notesScrim').classList.add('open');
+  if (byUser) $('notesClose').focus({ preventScroll: true });
+  $('newDot').hidden = true;
+  try { localStorage.setItem(SEEN, notes[0].id); } catch {}
+}
+function closeNotes() {
+  $('notes').classList.remove('open'); $('notesScrim').classList.remove('open');
+  unseen = new Set();
+  $('openNotes').focus({ preventScroll: true });
+}
+async function loadNotes() {
+  try { notes = await window.call('notes'); } catch { notes = []; }
+  if (!notes.length) { $('openNotes').hidden = true; return; }
+  const last = lsGet();
+  if (last === null) { try { localStorage.setItem(SEEN, notes[0].id); } catch {} return; } // first run: nothing is "new" yet
+  const i = notes.findIndex((n) => n.id === last);
+  unseen = new Set(notes.slice(0, i < 0 ? notes.length : i).map((n) => n.id));
+  if (unseen.size) { $('newDot').hidden = false; openNotes(false); } // an update brought notes the user hasn't seen
+}
+$('openNotes').onclick = () => openNotes(true);
+$('notesClose').onclick = closeNotes;
+$('notesScrim').onclick = closeNotes;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('notes').classList.contains('open') && !dialog.open) closeNotes(); });
+loadNotes();
+
 refresh();
 loadSessions();
 loadUpdate();

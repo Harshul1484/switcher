@@ -1,0 +1,31 @@
+[
+  {
+    "id": "2026-12-01",
+    "date": "2026-12-01",
+    "title": "Auto switch and status tags",
+    "items": [
+      { "tag": "New", "text": "Auto switch moves to the account with the most left when the active one runs out. Turn it on in Settings → Auto switch." },
+      { "tag": "New", "text": "Each account shows one tag: Expired, Limit hit, Almost out, Most left, Resets in, Fresh, Session running or Pinned." },
+      { "tag": "Improved", "text": "On Linux, the tray icon shows the active account's session ring and % used." }
+    ]
+  },
+  {
+    "id": "2026-11-29",
+    "date": "2026-11-29",
+    "title": "Mac fixes",
+    "items": [
+      { "tag": "Fixed", "text": "Switching works with big logins (many MCP sign-ins) instead of failing with “Credentials too large”." },
+      { "tag": "Fixed", "text": "Accounts whose login has no ID now show as active, so “Active: not logged in” is gone." }
+    ]
+  },
+  {
+    "id": "2026-11-27",
+    "date": "2026-11-27",
+    "title": "Tray popup and updates",
+    "items": [
+      { "tag": "New", "text": "Click the tray icon to see every account's session ring and weekly bar, and switch from there." },
+      { "tag": "Improved", "text": "Updates are checked every hour and install with Restart to update. Settings → General has a Check for updates button." },
+      { "tag": "Fixed", "text": "On Windows, the tray popup now sits just above the taskbar instead of floating." }
+    ]
+  }
+]

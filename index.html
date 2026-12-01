@@ -16,6 +16,10 @@
     </form>
     <p id="msg" aria-live="polite"></p>
     <div class="side-foot">
+      <button type="button" id="openNotes" class="side-link" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+        What’s new <i id="newDot" class="new-dot" hidden></i>
+      </button>
       <button type="button" id="openSettings" class="side-link" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.99 10.26L21.37 10.44L21.37 13.56L18.99 13.74L18.17 15.71L19.73 17.52L17.52 19.73L15.71 18.17L13.74 18.99L13.56 21.37L10.44 21.37L10.26 18.99L8.29 18.17L6.48 19.73L4.27 17.52L5.83 15.71L5.01 13.74L2.63 13.56L2.63 10.44L5.01 10.26L5.83 8.29L4.27 6.48L6.48 4.27L8.29 5.83L10.26 5.01L10.44 2.63L13.56 2.63L13.74 5.01L15.71 5.83L17.52 4.27L19.73 6.48L18.17 8.29Z"/><circle cx="12" cy="12" r="3"/></svg>
         Settings <kbd id="settingsKey"></kbd>
@@ -27,6 +31,20 @@
     <h2>Accounts</h2>
     <ul id="list"></ul>
   </main>
+
+  <div id="notesScrim" class="scrim"></div>
+  <section id="notes" class="panel" role="complementary" aria-labelledby="notesTitle">
+    <header class="panel-head">
+      <div>
+        <h3 id="notesTitle">What’s new</h3>
+        <small>Release notes</small>
+      </div>
+      <button type="button" id="notesClose" class="link close" aria-label="Close release notes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="notesBody" class="panel-body"></div>
+  </section>
 
   <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
     <header class="dialog-head">

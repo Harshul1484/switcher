@@ -416,3 +416,19 @@ test('auto switch: only when the active account is out, to the best account taki
   await refresh();
   assert.equal(c.autoSwitchTarget(), null, 'nobody has anything left: stay');
 });
+
+test('release notes: unique ids, newest first, short tagged lines (the What’s new panel relies on it)', () => {
+  const notes = require('./release-notes.json');
+  assert.ok(notes.length > 0);
+  assert.equal(new Set(notes.map((n) => n.id)).size, notes.length, 'ids are unique');
+  const dates = notes.map((n) => n.date);
+  assert.deepEqual([...dates].sort().reverse(), dates, 'newest first');
+  for (const n of notes) {
+    assert.match(n.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(n.title && n.items?.length, `${n.id} needs a title and items`);
+    for (const i of n.items) {
+      assert.ok(['New', 'Improved', 'Fixed'].includes(i.tag), `${n.id}: tag must be New, Improved or Fixed`);
+      assert.ok(i.text && i.text.length <= 160, `${n.id}: one short line per item`);
+    }
+  }
+});

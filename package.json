@@ -19,6 +19,7 @@
       "main.js",
       "preload.js",
       "core.js",
+      "release-notes.json",
       "tags.js",
       "renderer.js",
       "index.html",

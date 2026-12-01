@@ -15,6 +15,8 @@ An Electron desktop app (Windows, macOS, Linux) that stores several Claude Code 
 | `preload.js` | Exposes `window.call(fn, arg)` over IPC, and `window.onEvent` for the `changed` and `quick-open` events. |
 | `renderer.js` | The UI: renders accounts, polls usage and session status, card menu (rename, pin, colour, reorder), settings. |
 | `quick.html`, `quick.js` | The quick switcher window opened by the global shortcut. |
+| `tags.js` | `statusTag`: the one status tag an account shows, by priority (Expired, Limit hit, Almost out, Most left, Resets in, Fresh, Session running, Pinned). Pure; loaded by the pages and `main.js`; tested in `core.test.js`. |
+| `release-notes.json` | The What's new panel's content, newest first: `{ id, date, title, items: [{ tag: New | Improved | Fixed, text }] }`. Add an entry (or items to the day's entry) with every user-visible change, as short plain lines. `core.test.js` checks the shape. |
 | `tray.html`, `tray.js` | The tray popup: each account's session ring and weekly bar; click to switch. Opens on a tray click (Windows, macOS). Linux keeps a native menu (AppIndicator trays don't report clicks) with usage in its labels, and the tray icon itself is drawn with the active account's session ring and % (`ringIcon` in `main.js`; `Tray.setTitle` is macOS-only). |
 | `assets/` | Shipped with the app: tray icons (`trayTemplate*.png` is the macOS menu-bar template image), `icon.png` (Linux window and notification icon), `logo.svg` (sidebar header). |
 | `build/` | Installer and app icons: `icon.icns` (macOS), `icon.ico` (Windows), `icons/` (Linux). Not shipped inside the app. |
@@ -46,6 +48,7 @@ npm run dist   # installers for the current OS into dist/
 - **Notifications** (`watchUsage`, every 5 minutes): `usageAlerts` compares the last two usage readings and fires only when a threshold is crossed. `bestAccount` picks the account with the most left (lower of session and weekly headroom).
 - **Auto switch** (Settings → Auto switch, off by default; in `watchUsage`): when the active account's session or week is full, `autoSwitchTarget` picks the account with the most left among those taking part (`autoSwitchSkip` lists the accounts left out) and `main.js` runs a normal `use`. It never runs when the active account is left out or nobody has anything left; Claude Code picks the new login up on its next start.
 - **Errors** are typed by name (`Offline`, `Expired`, `Limited`); the name survives IPC and the UI shows **Reconnect** for them.
+- **What's new** (`release-notes.json`, via the `notes` IPC): a side panel over the right of the window, opened from the sidebar's What's new. It opens by itself once after an update (the last-seen note id is in `localStorage`; a first run only records it) and the sidebar link shows a dot while notes are unseen.
 - **Updates**: electron-updater against GitHub Releases, like other desktop apps: checked at start and every hour, downloaded in the background, then "Restart to update" (also installs on quit). Settings → General shows the version and a Check for updates button. macOS builds aren't Developer-ID signed, so there the button opens the release page.
 
 ## Invariants (never break these)
