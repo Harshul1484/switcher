@@ -80,7 +80,7 @@ function openQuick() {
   quick.webContents.send('quick-open');
 }
 
-// Tray popup (all systems; on Linux from the menu's "Show usage"): every account with a session ring and a weekly bar, which a native menu can't draw.
+// Tray popup (Windows, macOS): every account with a session ring and a weekly bar, which a native menu can't draw.
 function openTrayPopup() {
   if (Date.now() - trayClosedAt < 300) return; // this click is the one that just closed it
   if (!trayPop || trayPop.isDestroyed()) {
@@ -107,10 +107,6 @@ function placeTrayPopup() {
   if (process.platform === 'win32') {
     const gap = 12, left = area.x > full.x, top = area.y > full.y; // where the taskbar is: the clock sits at its far end
     trayPop.setPosition(left ? area.x + gap : area.x + area.width - w - gap, top ? area.y + gap : area.y + area.height - h - gap);
-    return;
-  }
-  if (process.platform === 'linux') { // the tray gives no position; panels sit top-right, where the menu was opened from
-    trayPop.setPosition(area.x + area.width - w - 12, area.y + 12);
     return;
   }
   const below = b.y < area.y + area.height / 2;
@@ -184,6 +180,22 @@ function trayIcon() {
   return nativeImage.createFromPath(path.join(dir, process.platform === 'win32' ? 'tray.png' : 'tray@2x.png'));
 }
 
+// Linux: Tray.setTitle (text beside the icon) is macOS-only, so the icon itself carries the active account's session ring and %.
+let iconPage, ringShown;
+async function ringIcon(p) {
+  iconPage ??= (async () => { const w = new BrowserWindow({ show: false }); await w.loadURL('about:blank'); return w; })();
+  const url = await (await iconPage).webContents.executeJavaScript(`(() => {
+    const p = ${p}, c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = c.height = 44; g.lineWidth = 5; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(22, 22, 18, 0, 7); g.stroke();
+    if (p > 0) { g.strokeStyle = p >= 80 ? '#e57373' : '#cc785c'; g.beginPath(); g.arc(22, 22, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(p, 100) / 100); g.stroke(); }
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 ' + (p > 99 ? 15 : 20) + 'px sans-serif';
+    g.fillText(String(p), 22, 23);
+    return c.toDataURL();
+  })()`);
+  return nativeImage.createFromBuffer(Buffer.from(url.split(',')[1], 'base64'), { scaleFactor: 2 });
+}
+
 function rebuildTray() {
   if (!tray) return;
   let profiles = [], best = null;
@@ -194,8 +206,10 @@ function rebuildTray() {
   const au = active && usageText(lastUsage[active.name]);
   tray.setToolTip(active ? `Switcher · ${labelOf(active)}${au ? ` · ${au}` : ''}` : 'Switcher');
   // Windows and macOS open the popup on a click; Linux trays (AppIndicator) only show a menu, so usage goes in its labels
-  // and "Show usage" opens the popup.
+  // and in the icon itself.
   if (process.platform !== 'linux') return;
+  const pct = lastUsage[active?.name] ? Math.round(lastUsage[active.name].session.pct) : null;
+  if (pct !== ringShown) { ringShown = pct; (pct == null ? Promise.resolve(trayIcon()) : ringIcon(pct)).then((i) => tray.setImage(i)).catch(() => {}); }
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: profiles.length ? 'Use account' : 'No accounts yet', enabled: false },
     ...profiles.map((p) => ({
@@ -204,7 +218,6 @@ function rebuildTray() {
       click: () => useAccount(p.name).catch((e) => { notify(e.message); rebuildTray(); }),
     })),
     { type: 'separator' },
-    { label: 'Show usage', click: openTrayPopup },
     { label: s.shortcut ? `Quick switcher    ${pretty(s.shortcut)}` : 'Quick switcher', click: openQuick },
     { label: 'Open Switcher', click: showWindow },
     { type: 'separator' },
