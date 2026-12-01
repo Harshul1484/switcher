@@ -359,6 +359,17 @@ function showPane(id) {
 // --- Folder accounts: the "Set up VS Code" side panel. It opens by itself the first time the pane is shown. ---
 const guide = $('guide');
 for (const k of guide.querySelectorAll('[data-mod]')) k.textContent = mod; // Ctrl or Cmd
+// On a Mac the pictures come from assets/guide/mac/ (same file names) when they exist; until then the Windows ones stay, with the note.
+if (MAC) {
+  $('guideShots').hidden = true;
+  for (const pic of guide.querySelectorAll('picture')) {
+    const img = pic.querySelector('img'), still = pic.querySelector('source');
+    const win = [img.getAttribute('src'), still.getAttribute('srcset')];
+    const mac = (u) => u.replace('assets/guide/', 'assets/guide/mac/');
+    img.onerror = () => { img.onerror = null; [img.src, still.srcset] = win; $('guideShots').hidden = false; };
+    [img.src, still.srcset] = win.map(mac);
+  }
+}
 // One step at a time, with Back and Next; Next on the last step is Done.
 const steps = [...guide.querySelectorAll('ol > li')];
 let gStep = 0;
