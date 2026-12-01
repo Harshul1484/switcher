@@ -12,16 +12,19 @@
   };
 
   // kind: bad (red), warn (amber), best (coral outline), info (plain). Returns null when nothing is worth saying.
-  // Priority: Expired, Limit hit, Almost out, Most left, Resets soon, Fresh, Session running, Pinned.
+  // Priority: Expired, used up, almost out, Most left, Resets soon, Fresh, Session running, Pinned.
   // An active account only gets the urgent ones (bad, warn), next to its Active badge.
   function statusTag({ usage, error, active, best, managed, pinned, now = Date.now() } = {}) {
     const tag = (kind, text) => (active && kind !== 'bad' && kind !== 'warn' ? null : { kind, text });
     if (error === 'Expired') return tag('bad', 'Expired');
     const s = usage?.session, w = usage?.week, ps = used(s, now), pw = used(w, now);
     if (usage) {
-      const full = [[ps, s], [pw, w]].filter(([p]) => p >= 100).map(([, x]) => x.resetsAt).filter(Boolean).sort();
-      if (Math.max(ps, pw) >= 100) return tag('bad', full.length ? `Limit hit · ${span(full[full.length - 1], now)}` : 'Limit hit');
-      if (Math.max(ps, pw) >= 80) return tag('warn', 'Almost out');
+      // Say which window it is. A full week blocks even after the session resets, so it wins when both are full.
+      if (ps >= 100 || pw >= 100) {
+        const week = pw >= 100, x = week ? w : s;
+        return tag('bad', `${week ? 'Weekly' : 'Session'} used up${x.resetsAt ? ` · ${span(x.resetsAt, now)}` : ''}`);
+      }
+      if (Math.max(ps, pw) >= 80) return tag('warn', `${pw >= ps ? 'Weekly' : 'Session'} almost out`);
     }
     if (best && !active) return tag('best', 'Most left');
     if (usage) {

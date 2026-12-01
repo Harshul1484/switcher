@@ -15,7 +15,7 @@ An Electron desktop app (Windows, macOS, Linux) that stores several Claude Code 
 | `preload.js` | Exposes `window.call(fn, arg)` over IPC, and `window.onEvent` for the `changed` and `quick-open` events. |
 | `renderer.js` | The UI: renders accounts, polls usage and session status, card menu (rename, pin, colour, reorder), settings. |
 | `quick.html`, `quick.js` | The quick switcher window opened by the global shortcut. |
-| `tags.js` | `statusTag`: the one status tag an account shows, by priority (Expired, Limit hit, Almost out, Most left, Resets in, Fresh, Session running, Pinned). Pure; loaded by the pages and `main.js`; tested in `core.test.js`. |
+| `tags.js` | `statusTag`: the one status tag an account shows, by priority (Expired, Weekly/Session used up, Weekly/Session almost out, Most left, Resets in, Fresh, Session running, Pinned). Pure; loaded by the pages and `main.js`; tested in `core.test.js`. |
 | `release-notes.json` | The What's new panel's content, newest first: `{ id, date, title, items: [{ tag: New | Improved | Fixed, text }] }`. Add an entry (or items to the day's entry) with every user-visible change, as short plain lines. `core.test.js` checks the shape. |
 | `tray.html`, `tray.js` | The tray popup: each account's session ring and weekly bar; click to switch. Opens on a tray click (Windows, macOS). Linux keeps a native menu (AppIndicator trays don't report clicks) with usage in its labels, and the tray icon itself is drawn with the active account's session ring and % (`ringIcon` in `main.js`; `Tray.setTitle` is macOS-only). |
 | `assets/` | Shipped with the app: tray icons (`trayTemplate*.png` is the macOS menu-bar template image), `icon.png` (Linux window and notification icon), `logo.svg` (sidebar header). |

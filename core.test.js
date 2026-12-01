@@ -458,9 +458,11 @@ test('status tag: one tag per account, by priority', () => {
   const text = (o) => statusTag({ now, ...o })?.text;
 
   assert.equal(text({ usage: u(100, 50, 125), best: true, pinned: true, error: 'Expired' }), 'Expired', 'an expired login beats everything');
-  assert.equal(text({ usage: u(100, 50, 125), best: true }), 'Limit hit · 2h 5m', 'full: with the reset time');
-  assert.equal(text({ usage: u(10, 100, 120, 3000) }), 'Limit hit · 2d', 'a full week counts too');
-  assert.equal(text({ usage: u(85, 10), best: true }), 'Almost out');
+  assert.equal(text({ usage: u(100, 50, 125), best: true }), 'Session used up · 2h 5m', 'a full session says so, with its reset time');
+  assert.equal(text({ usage: u(10, 100, 120, 3000) }), 'Weekly used up · 2d', 'a full week says so');
+  assert.equal(text({ usage: u(100, 100, 125, 3000), best: true }), 'Weekly used up · 2d', 'both full: the week blocks longer, so it is the one named');
+  assert.equal(text({ usage: u(85, 10), best: true }), 'Session almost out');
+  assert.equal(text({ usage: u(10, 85), best: true }), 'Weekly almost out');
   assert.equal(text({ usage: u(30, 30), best: true, pinned: true }), 'Most left');
   assert.equal(text({ usage: u(30, 30, 20), pinned: true }), 'Resets in 20m');
   assert.equal(text({ usage: { session: { pct: 0, resetsAt: null }, week: { pct: 0, resetsAt: at(3000) } }, managed: true }), 'Fresh');
@@ -472,7 +474,7 @@ test('status tag: one tag per account, by priority', () => {
 
   // The active account keeps its Active badge and only gets the urgent tags next to it.
   assert.equal(text({ usage: u(30, 30, 20), active: true, pinned: true }), undefined);
-  assert.equal(text({ usage: u(85, 30), active: true }), 'Almost out');
+  assert.equal(text({ usage: u(85, 30), active: true }), 'Session almost out');
 });
 
 test('auto switch: only when the active account is out, to the best account taking part', fileOnly, async () => {

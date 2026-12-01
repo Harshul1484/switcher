@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-12-01-tag-names",
+    "date": "2026-12-01",
+    "title": "Clearer tags",
+    "items": [
+      { "tag": "Improved", "text": "Tags now say which limit: Weekly used up, Session used up, Weekly almost out or Session almost out." }
+    ]
+  },
+  {
     "id": "2026-12-01-folders",
     "date": "2026-12-01",
     "title": "Folder accounts",
