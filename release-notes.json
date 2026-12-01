@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-01-folders",
+    "date": "2026-12-01",
+    "title": "Folder accounts",
+    "items": [
+      { "tag": "New", "text": "Give a project folder its own account: in that folder, Claude Code in VS Code uses it. Everywhere else it uses the active account." },
+      { "tag": "New", "text": "Settings → Folder accounts has a guide with the four VS Code steps, one at a time. The ? icon shows it again." }
+    ]
+  },
+  {
     "id": "2026-12-01",
     "date": "2026-12-01",
     "title": "Auto switch and status tags",
