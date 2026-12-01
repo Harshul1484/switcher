@@ -121,6 +121,11 @@ button.link { background: transparent; border-color: transparent; padding: 0 8px
 .teal { --label: var(--label-teal); }
 .stone { --label: var(--label-stone); }
 
+/* Folder accounts: where an account is used, as removable chips under its email */
+.row > div .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font: 400 13px/1.4 var(--sans); color: var(--muted); }
+.folder { display: inline-block; max-width: 160px; padding: 1px 10px; border-radius: 9999px; background: var(--pill); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-intro { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+
 /* Card ⋯ menu */
 .row { position: relative; }
 button.more { padding: 0 10px; font-size: 18px; letter-spacing: 1px; }
@@ -237,6 +242,49 @@ input:not([type=checkbox]):focus-visible { outline: none; border-color: var(--fo
 
 #msg { margin: 16px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
 #msg.err { color: var(--error); }
+
+/* Settings → Folder accounts */
+/* A line chevron like the browser's own, but inset 10px from the edge (the native one hugs it); mid-grey works on both themes. */
+select { height: 40px; padding: 0 34px 0 12px; border: 1px solid var(--field-line); border-radius: 8px; color: var(--ink); font: 400 14px/1 var(--sans); cursor: pointer;
+  appearance: none; background: var(--canvas) url(assets/chevron.svg) no-repeat right 10px center / 16px; }
+.folder-row { display: grid; grid-template-columns: minmax(0, 1fr) 128px auto; align-items: center; gap: 12px; padding: 10px 0; }
+.folder-row .path { min-width: 0; font: 500 15px/1.4 var(--sans); }
+.folder-row .path small { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-row .path small:empty { display: none; }
+.folder-row select, .folder-add select { width: 128px; }
+.folder-add { display: grid; grid-template-columns: minmax(0, 1fr) auto 128px auto; align-items: center; gap: 8px; padding: 12px 0 0; }
+.folder-add input { min-width: 0; }
+#folderMsg { display: block; min-height: 1.4em; }
+#folderList + .setting { margin-top: 8px; border-top: 1px solid var(--hairline); }
+
+/* Folder accounts: the "Set up VS Code" side panel. Its pictures are real VS Code screenshots (assets/guide), each a short
+   before/after clip; reduced motion gets the still. */
+.settings-body { position: relative; overflow: hidden; }
+.pane-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.guide { position: absolute; top: 0; right: 0; bottom: 0; width: min(480px, 100%); display: flex; flex-direction: column; padding: 0; overflow: hidden; border-right: 0; border-left: 1px solid var(--hairline); background: var(--card);
+  box-shadow: -8px 0 24px rgb(20 20 19 / 0.10); transform: translateX(100%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+.settings-body:has(.guide.open) #paneFolders { opacity: .4; pointer-events: none; }
+#paneFolders { transition: opacity .2s; }
+.guide.open { transform: none; visibility: visible; transition: transform .22s ease, visibility 0s; }
+.guide header { display: flex; align-items: flex-start; justify-content: space-between; padding: 16px 12px 8px 20px; }
+.guide h3 { margin: 0; font: 500 16px/1.4 var(--sans); }
+.guide ol { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 8px 20px 16px; list-style: none; }
+.guide li[hidden] { display: none; }
+.guide h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font: 500 15px/1.4 var(--sans); }
+.guide h4 span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; font: 500 12px/1 var(--sans); }
+.guide li p { margin: 0 0 10px 32px; color: var(--muted); font-size: 14px; }
+.guide li p b { color: var(--ink); font-weight: 500; }
+.guide kbd { padding: 1px 6px; border: 1px solid var(--hairline); border-bottom-width: 2px; border-radius: 5px; background: var(--pill); color: var(--ink); font: 500 12px/1.4 var(--sans); }
+.guide li p.guide-note { margin: 12px 0 0; font-size: 13px; }
+.guide-nav { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--hairline); }
+.dots { display: flex; gap: 6px; margin-right: auto; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--track); }
+.dots i.on { background: var(--primary); }
+.guide li { padding: 0; border: 0; background: transparent; }
+.guide picture { display: block; }
+.guide li.tall img { max-width: 250px; }
+.guide img { display: block; width: 100%; height: auto; border: 1px solid var(--hairline); border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .guide { transition: none; } }
 
 /* Side panel: slides over the right of the window (What's new) */
 .scrim { position: fixed; inset: 0; z-index: 4; background: rgb(20 20 19 / 0.25); opacity: 0; visibility: hidden; transition: opacity .22s ease, visibility 0s linear .22s; }

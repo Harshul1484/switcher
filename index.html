@@ -71,6 +71,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h0M10.5 10h0M14 10h0M17 10h0M8 14h8"/></svg>
           Quick switcher
         </button>
+        <button type="button" class="nav-item" data-pane="paneFolders">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          Folder accounts
+        </button>
       </nav>
 
       <section id="paneSessions" class="pane" aria-labelledby="paneSessionsTitle">
@@ -122,6 +126,34 @@
         </div>
       </section>
 
+      <section id="paneFolders" class="pane" aria-labelledby="paneFoldersTitle" hidden>
+        <div class="pane-title">
+          <h3 id="paneFoldersTitle">Folder accounts</h3>
+          <button type="button" id="guideOpen" class="link close" aria-label="Set up VS Code: show the steps" title="Set up VS Code">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 17h.01"/></svg>
+          </button>
+        </div>
+        <p class="pane-intro">In these folders VS Code uses the account you pick. Everywhere else, the active one.</p>
+        <form id="folderAdd" class="folder-add">
+          <input id="folderPath" placeholder="Folder path" aria-label="Folder path" autocomplete="off">
+          <button type="button" id="folderChoose">Choose…</button>
+          <select id="folderAccount" aria-label="Account"></select>
+          <button type="submit" class="primary">Add</button>
+        </form>
+        <small id="folderMsg" class="err" role="alert"></small>
+        <div id="folderList"></div>
+        <div class="setting">
+          <div>
+            <label for="launcher">VS Code launcher</label>
+            <small id="launcherHint">Paste into VS Code → Claude Process Wrapper, then reload.</small>
+          </div>
+          <div class="shortcut-field">
+            <input id="launcher" readonly aria-describedby="launcherHint">
+            <button type="button" id="copyLauncher" class="link">Copy</button>
+          </div>
+        </div>
+      </section>
+
       <section id="paneShortcut" class="pane" aria-labelledby="paneShortcutTitle" hidden>
         <h3 id="paneShortcutTitle">Quick switcher</h3>
         <div class="setting">
@@ -135,6 +167,46 @@
           </div>
         </div>
       </section>
+
+      <aside id="guide" class="guide" role="complementary" aria-labelledby="guideTitle">
+        <header>
+          <div>
+            <h3 id="guideTitle">Set up VS Code</h3>
+            <small id="guideCount" aria-live="polite">Step 1 of 4</small>
+          </div>
+          <button type="button" id="guideClose" class="link close" aria-label="Close the guide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <ol>
+          <li class="tall">
+            <h4><span>1</span>Open VS Code settings</h4>
+            <p>Press <kbd data-mod>Ctrl</kbd> <kbd>,</kbd>, or click the gear at the bottom left and choose <b>Settings</b>.</p>
+            <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/guide/step1.png"><img src="assets/guide/step1.webp" width="440" height="390" alt="VS Code's gear menu open at the bottom left, with Settings highlighted"></picture>
+          </li>
+          <li>
+            <h4><span>2</span>Search for the setting</h4>
+            <p>Type <b>Claude Process Wrapper</b> in the search box.</p>
+            <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/guide/step2.png"><img src="assets/guide/step2.webp" width="706" height="300" alt="VS Code Settings with Claude Process Wrapper typed in the search box"></picture>
+          </li>
+          <li>
+            <h4><span>3</span>Paste the launcher</h4>
+            <p>Press <b>Copy</b> in Switcher first, then paste it into the box. Your path will differ.</p>
+            <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/guide/step3.png"><img src="assets/guide/step3.webp" width="706" height="300" alt="The Claude Process Wrapper setting with a launcher path pasted into its box"></picture>
+          </li>
+          <li>
+            <h4><span>4</span>Reload the window</h4>
+            <p>Press <kbd data-mod>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd>, type <b>Reload Window</b>, press Enter.</p>
+            <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/guide/step4.png"><img src="assets/guide/step4.webp" width="552" height="146" alt="VS Code's command palette with Developer: Reload Window highlighted"></picture>
+            <p class="guide-note">Screens are from Windows; on a Mac it looks the same, with Cmd. Until you do this, VS Code keeps using the active account.</p>
+          </li>
+        </ol>
+        <footer class="guide-nav">
+          <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <button type="button" id="guideBack">Back</button>
+          <button type="button" id="guideNext" class="primary">Next</button>
+        </footer>
+      </aside>
     </div>
   </dialog>
   <script src="tags.js"></script>

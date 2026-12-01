@@ -97,6 +97,43 @@ function cardMenu(p, i) {
     item('Remove', () => remove(p.name), false, 'danger'));
 }
 
+// --- folder accounts: in a folder, Claude Code in VS Code uses the account picked in Settings; everywhere else, the active one ---
+const baseName = (f) => f.split(/[\\/]/).filter(Boolean).pop() || f;
+// The folder's parent path, shortened from the left so the part nearest the folder stays; the full path is the tooltip.
+const shortPath = (f, max = 40) => {
+  const p = f.slice(0, f.length - baseName(f).length).replace(/[\\/]+$/, '');
+  if (p.length <= max) return p;
+  const t = p.slice(-max), i = t.search(/[\\/]/);
+  return '…' + (i < 0 ? t : t.slice(i));
+};
+const folderChip = (f) => el('span', { className: 'folder', title: f, textContent: baseName(f) });
+// Cards show the first three folders, then "+N".
+const folderChips = (fs) => [...fs.slice(0, 3).map(folderChip), ...(fs.length > 3 ? [el('span', { className: 'folder', title: fs.slice(3).join('\n'), textContent: `+${fs.length - 3}` })] : [])];
+
+// Errors show inside the pane: the settings dialog is modal, so the sidebar message sits behind it.
+async function folderCall(fn, arg) {
+  try { await window.call(fn, arg); $('folderMsg').textContent = ''; return true; }
+  catch (e) { $('folderMsg').textContent = clean(e); return false; }
+  finally { refresh(); }
+}
+function folderPane() {
+  const ready = data.profiles.filter((p) => p.ready);
+  const options = (sel) => ready.map((p) => el('option', { value: p.name, textContent: labelOf(p), selected: p.name === sel }));
+  const rows = data.profiles.flatMap((p) => p.folders.map((f) => [f, p])).sort(([a], [b]) => a.localeCompare(b));
+  $('folderList').replaceChildren(...(rows.length ? rows.map(([f, p]) => {
+    const pick = el('select', { ariaLabel: `Account for ${f}`, onchange: () => folderCall('bind', { folder: f, name: pick.value }) }, ...options(p.name));
+    return el('div', { className: 'setting folder-row' }, el('div', { className: 'path', title: f }, baseName(f), el('small', { textContent: shortPath(f) })), pick,
+      button('×', () => folderCall('unbind', f), 'link'));
+  }) : [el('small', { className: 'empty', textContent: 'No folders yet. Claude Code uses the active account everywhere.' })]));
+  $('folderAccount').replaceChildren(...options($('folderAccount').value));
+  $('folderAdd').querySelector('[type=submit]').disabled = !ready.length;
+}
+$('folderChoose').onclick = async () => { const f = await window.call('pickFolder').catch(() => null); if (f) $('folderPath').value = f; };
+$('folderAdd').onsubmit = async (e) => {
+  e.preventDefault();
+  if (await folderCall('bind', { folder: $('folderPath').value.trim(), name: $('folderAccount').value })) $('folderPath').value = '';
+};
+
 async function meta(m) {
   openMenu = null;
   await run('meta', m);
@@ -136,7 +173,8 @@ function card(p, i) {
     p.color ? el('span', { className: `dot ${p.color}`, ariaHidden: 'true' }) : '', title,
     plan ? el('span', { className: 'plan', textContent: plan }) : '',
     p.pinned ? el('span', { className: 'plan', textContent: 'pinned' }) : '',
-    el('small', { textContent: p.ready ? [p.email, p.org].filter(Boolean).join(' · ') : 'Waiting for login in the terminal window...' }));
+    el('small', { textContent: p.ready ? [p.email, p.org].filter(Boolean).join(' · ') : 'Waiting for login in the terminal window...' }),
+    p.folders.length ? el('div', { className: 'folders' }, 'Used in', ...folderChips(p.folders)) : '');
   const more = button('⋯', (e) => { e.stopPropagation(); openMenu = openMenu === p.name ? null : p.name; render(); }, 'link more');
   more.ariaLabel = `More actions for ${labelOf(p)}`;
   more.setAttribute('aria-haspopup', 'menu');
@@ -240,7 +278,7 @@ const codeKey = (c) => (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) 
 // Auto switch: which accounts take part (all by default; folder accounts can't be switched to).
 function autoList() {
   const skip = settings.autoSwitchSkip || [];
-  $('autoList').replaceChildren(...data.profiles.filter((p) => p.ready && !p.folders?.length).map((p) => {
+  $('autoList').replaceChildren(...data.profiles.filter((p) => p.ready).map((p) => {
     const box = el('input', { type: 'checkbox', className: 'switch', id: `auto-${p.name}`, checked: !skip.includes(p.name), disabled: !settings.autoSwitch });
     box.setAttribute('role', 'switch');
     box.onchange = () => saveSettings({ autoSwitchSkip: box.checked ? skip.filter((n) => n !== p.name) : [...skip, p.name] });
@@ -255,6 +293,9 @@ function showSettings() {
   $('startAtLogin').disabled = !settings.loginSupported;
   $('notify').checked = settings.notify;
   if (document.activeElement !== $('shortcut')) $('shortcut').value = prettyKey(settings.shortcut);
+  $('launcher').value = settings.launcher || '';
+  $('copyLauncher').disabled = !settings.launcher;
+  if (!settings.launcher) $('launcherHint').textContent = 'Works in the installed app.';
 }
 
 async function loadSettings() {
@@ -277,6 +318,11 @@ $('startAtLogin').onchange = () => saveSettings({ startAtLogin: $('startAtLogin'
 $('autoSwitch').onchange = () => saveSettings({ autoSwitch: $('autoSwitch').checked });
 $('notify').onchange = () => saveSettings({ notify: $('notify').checked });
 $('clearShortcut').onclick = () => saveSettings({ shortcut: '' });
+$('copyLauncher').onclick = async () => {
+  await navigator.clipboard.writeText($('launcher').value);
+  $('copyLauncher').textContent = 'Copied';
+  setTimeout(() => ($('copyLauncher').textContent = 'Copy'), 1500);
+};
 $('shortcut').onfocus = () => { $('shortcut').value = 'Press a key combination...'; };
 $('shortcut').onblur = showSettings;
 $('shortcut').onkeydown = (e) => {
@@ -298,7 +344,35 @@ function showPane(id) {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     $(b.dataset.pane).hidden = !on;
   }
+  if (id !== 'paneFolders') guide.classList.remove('open');
+  else firstGuide();
 }
+// --- Folder accounts: the "Set up VS Code" side panel. It opens by itself the first time the pane is shown. ---
+const guide = $('guide');
+for (const k of guide.querySelectorAll('[data-mod]')) k.textContent = mod; // Ctrl or Cmd
+// One step at a time, with Back and Next; Next on the last step is Done.
+const steps = [...guide.querySelectorAll('ol > li')];
+let gStep = 0;
+function showStep(i) {
+  gStep = Math.min(Math.max(i, 0), steps.length - 1);
+  steps.forEach((li, n) => (li.hidden = n !== gStep));
+  guide.querySelectorAll('.dots i').forEach((d, n) => d.classList.toggle('on', n === gStep));
+  $('guideCount').textContent = `Step ${gStep + 1} of ${steps.length}`;
+  $('guideBack').hidden = gStep === 0;
+  $('guideNext').textContent = gStep === steps.length - 1 ? 'Done' : 'Next';
+  guide.querySelector('ol').scrollTop = 0;
+}
+$('guideBack').onclick = () => showStep(gStep - 1);
+$('guideNext').onclick = () => (gStep === steps.length - 1 ? closeGuide() : showStep(gStep + 1));
+function openGuide() { showStep(0); guide.classList.add('open'); $('guideNext').focus({ preventScroll: true }); }
+function closeGuide() { guide.classList.remove('open'); $('guideOpen').focus({ preventScroll: true }); }
+function firstGuide() {
+  try { if (localStorage.getItem('folderGuide')) return; localStorage.setItem('folderGuide', '1'); } catch { return; } // can't remember: don't pop up every time
+  openGuide();
+}
+$('guideOpen').onclick = openGuide;
+$('guideClose').onclick = closeGuide;
+
 function openSettings() {
   if (dialog.open) return;
   dialog.showModal();
@@ -308,7 +382,11 @@ for (const b of document.querySelectorAll('.nav-item')) b.onclick = () => showPa
 $('openSettings').onclick = openSettings;
 $('closeSettings').onclick = () => dialog.close();
 dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); }; // a click on the backdrop
-dialog.oncancel = (e) => { if (document.activeElement === $('shortcut')) { e.preventDefault(); $('shortcut').blur(); } }; // Esc while recording cancels only that
+dialog.onclose = () => guide.classList.remove('open');
+dialog.oncancel = (e) => {
+  if (guide.classList.contains('open')) { e.preventDefault(); closeGuide(); } // Esc closes the guide first
+  else if (document.activeElement === $('shortcut')) { e.preventDefault(); $('shortcut').blur(); }
+}; // Esc while recording cancels only that
 $('settingsKey').textContent = `${mod}+,`;
 document.addEventListener('keydown', (e) => { if (e.key === ',' && (MAC ? e.metaKey : e.ctrlKey)) { e.preventDefault(); openSettings(); } });
 
@@ -318,6 +396,7 @@ async function refresh() {
   data = d;
   render();
   autoList();
+  folderPane();
   loadUsage();
 }
 
@@ -386,6 +465,11 @@ $('add').onsubmit = async (e) => {
 // Close the ⋯ menu on an outside click or Escape.
 document.addEventListener('click', () => { if (openMenu) { openMenu = null; render(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openMenu) { openMenu = null; render(); } });
+document.addEventListener('keydown', (e) => { // ← and → move through the guide's steps
+  if (!guide.classList.contains('open') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'ArrowRight' && gStep < steps.length - 1) showStep(gStep + 1);
+  if (e.key === 'ArrowLeft' && gStep > 0) showStep(gStep - 1);
+});
 
 window.onEvent('changed', () => { refresh(); loadSettings(); }); // switched from the tray or quick switcher
 setInterval(() => data.profiles.some((p) => !p.ready) && refresh(), 3000);
