@@ -335,13 +335,27 @@ async function fetchUsage(name) {
 
 // Which account to suggest: the most usage left right now (the smaller of session and weekly headroom).
 // Null with fewer than two accounts to compare; ties go to the active account (no switch needed).
-function bestAccount() {
+function leftOf(u) {
   const now = Date.now(), live = (w) => !!w.resetsAt && Date.parse(w.resetsAt) > now;
-  const left = (u) => Math.min(live(u.session) ? 100 - u.session.pct : 100, u.week.resetsAt && !live(u.week) ? 100 : 100 - u.week.pct);
-  const scored = list().profiles.filter((p) => p.ready && lastSeen[p.name]).map((p) => ({ p, left: left(lastSeen[p.name]) }));
+  return Math.min(live(u.session) ? 100 - u.session.pct : 100, u.week.resetsAt && !live(u.week) ? 100 : 100 - u.week.pct);
+}
+function bestAccount(pool) { // pool: only consider these names
+  const scored = list().profiles.filter((p) => p.ready && lastSeen[p.name] && (!pool || pool.includes(p.name))).map((p) => ({ p, left: leftOf(lastSeen[p.name]) }));
   if (scored.length < 2) return null;
   scored.sort((a, b) => b.left - a.left || b.p.active - a.p.active);
   return scored[0].left > 0 ? scored[0].p.name : null;
+}
+
+// Auto switch: when the active account has nothing left (session or week full), the account with the most left among those
+// taking part. Null when it's off, the active account isn't taking part, or no other account has anything left.
+function autoSwitchTarget() {
+  const s = getSettings();
+  if (!s.autoSwitch) return null;
+  const pool = list().profiles.filter((p) => p.ready && !p.folders?.length && !s.autoSwitchSkip.includes(p.name));
+  const active = pool.find((p) => p.active), u = active && lastSeen[active.name];
+  if (!u || leftOf(u) > 0) return null;
+  const best = bestAccount(pool.map((p) => p.name));
+  return best && best !== active.name ? best : null;
 }
 
 // What changed between two readings of one account that's worth a desktop notification.
@@ -366,11 +380,12 @@ const configFile = () => path.join(root(), '.switcher.json');
 const readConfig = () => readJson(configFile()) || {};
 const writeConfig = (patch) => writeAtomic(configFile(), JSON.stringify({ ...readConfig(), ...patch }, null, 2));
 
-const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
+const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
 const getSettings = () => ({ ...DEFAULT_SETTINGS, ...readConfig().settings });
 function setSettings(patch = {}) {
   const next = getSettings();
-  for (const k of ['startAtLogin', 'notify', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['startAtLogin', 'notify', 'autoSwitch', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
+  if ('autoSwitchSkip' in patch) next.autoSwitchSkip = [...new Set([].concat(patch.autoSwitchSkip).map(String))].slice(0, 200); // accounts left out
   if ('shortcut' in patch) {
     const s = String(patch.shortcut ?? '');
     if (s.length > 60 || !/^[\w+\-=[\];',./\\`]*$/.test(s)) throw new Error("That shortcut isn't valid.");
@@ -485,6 +500,6 @@ const api = { use: serial(use), remove: serial(remove), relogin: serial(relogin)
 
 module.exports = {
   list, startLogin, ...api, retryUsage, getSessions, setSessions, keepSessions,
-  getSettings, setSettings, setAccountMeta, reorder, bestAccount, usageAlerts, LABEL_COLORS,
+  getSettings, setSettings, setAccountMeta, reorder, bestAccount, autoSwitchTarget, usageAlerts, LABEL_COLORS,
   kcWrite, // for the tests; the app only calls it on macOS
 };

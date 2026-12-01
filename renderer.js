@@ -237,7 +237,20 @@ const KEYS = {
 };
 const codeKey = (c) => (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^F\d{1,2}$/.test(c) ? c : KEYS[c]);
 
+// Auto switch: which accounts take part (all by default; folder accounts can't be switched to).
+function autoList() {
+  const skip = settings.autoSwitchSkip || [];
+  $('autoList').replaceChildren(...data.profiles.filter((p) => p.ready && !p.folders?.length).map((p) => {
+    const box = el('input', { type: 'checkbox', className: 'switch', id: `auto-${p.name}`, checked: !skip.includes(p.name), disabled: !settings.autoSwitch });
+    box.setAttribute('role', 'switch');
+    box.onchange = () => saveSettings({ autoSwitchSkip: box.checked ? skip.filter((n) => n !== p.name) : [...skip, p.name] });
+    return el('div', { className: 'setting' }, el('div', {}, el('label', { htmlFor: box.id, textContent: labelOf(p) }), el('small', { textContent: p.email || '' })), box);
+  }));
+}
+
 function showSettings() {
+  $('autoSwitch').checked = !!settings.autoSwitch;
+  autoList();
   $('startAtLogin').checked = settings.startAtLogin;
   $('startAtLogin').disabled = !settings.loginSupported;
   $('notify').checked = settings.notify;
@@ -261,6 +274,7 @@ async function saveSettings(patch) {
   showSettings();
 }
 $('startAtLogin').onchange = () => saveSettings({ startAtLogin: $('startAtLogin').checked });
+$('autoSwitch').onchange = () => saveSettings({ autoSwitch: $('autoSwitch').checked });
 $('notify').onchange = () => saveSettings({ notify: $('notify').checked });
 $('clearShortcut').onclick = () => saveSettings({ shortcut: '' });
 $('shortcut').onfocus = () => { $('shortcut').value = 'Press a key combination...'; };
@@ -303,6 +317,7 @@ async function refresh() {
   if (d === false) return;
   data = d;
   render();
+  autoList();
   loadUsage();
 }
 

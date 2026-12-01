@@ -41,6 +41,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           Session manager
         </button>
+        <button type="button" class="nav-item" data-pane="paneAuto">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
+          Auto switch
+        </button>
         <button type="button" class="nav-item" data-pane="paneGeneral">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
           General
@@ -61,6 +65,18 @@
           <label for="message">Starting message</label>
           <input id="message" maxlength="500" placeholder="hi">
         </div>
+      </section>
+
+      <section id="paneAuto" class="pane" aria-labelledby="paneAutoTitle" hidden>
+        <h3 id="paneAutoTitle">Auto switch</h3>
+        <div class="setting">
+          <div>
+            <label for="autoSwitch">Switch when the active account runs out</label>
+            <small>Moves to the account with the most left. Reload VS Code to apply.</small>
+          </div>
+          <input type="checkbox" role="switch" class="switch" id="autoSwitch">
+        </div>
+        <div id="autoList" role="group" aria-label="Accounts that take part"></div>
       </section>
 
       <section id="paneGeneral" class="pane" aria-labelledby="paneGeneralTitle" hidden>

@@ -250,7 +250,7 @@ test('labels, colours, pins and order show in the list, are validated, and are c
 
 test('settings have defaults, are validated, and live alongside the session manager config', fileOnly, () => {
   const c = fresh();
-  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
+  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
   c.setSettings({ notify: false, shortcut: 'CommandOrControl+Alt+K' });
   assert.deepEqual([c.getSettings().notify, c.getSettings().shortcut], [false, 'CommandOrControl+Alt+K']);
   assert.throws(() => c.setSettings({ shortcut: 'Ctrl+<script>' }), /isn't valid/);
@@ -383,4 +383,36 @@ test('status tag: one tag per account, by priority', () => {
   // The active account keeps its Active badge and only gets the urgent tags next to it.
   assert.equal(text({ usage: u(30, 30, 20), active: true, pinned: true }), undefined);
   assert.equal(text({ usage: u(85, 30), active: true }), 'Almost out');
+});
+
+test('auto switch: only when the active account is out, to the best account taking part', fileOnly, async () => {
+  const c = fresh();
+  const live = { expiresAt: Date.now() + 864e5 };
+  for (const [n, id] of [['x', 'X'], ['y', 'Y'], ['z', 'Z']]) put(`.claude-profiles/${n}/.credentials.json`, { claudeAiOauth: oauth(id, `${n}-tok`, live) });
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('X', 'x-tok', live) }); // x is active
+  put('.claude.json', {});
+  const at = (ms) => new Date(Date.now() + ms).toISOString();
+  const use = (s, w = 10) => ({ five_hour: { utilization: s, resets_at: at(36e5) }, seven_day: { utilization: w, resets_at: at(864e5) } });
+  const reply = { 'x-tok': use(100), 'y-tok': use(40), 'z-tok': use(5) };
+  global.fetch = async (_url, opts) => new Response(JSON.stringify(reply[opts.headers.Authorization.slice(7)]));
+  const refresh = async () => { for (const n of ['x', 'y', 'z']) { c.retryUsage(n); await c.usage(n); } };
+
+  await refresh();
+  assert.equal(c.autoSwitchTarget(), null, 'off by default');
+  c.setSettings({ autoSwitch: true });
+  assert.equal(c.autoSwitchTarget(), 'z', 'active is out: the one with the most left');
+  c.setSettings({ autoSwitchSkip: ['z'] });
+  assert.equal(c.autoSwitchTarget(), 'y', 'an account left out is never chosen');
+  c.setSettings({ autoSwitchSkip: ['x'] });
+  assert.equal(c.autoSwitchTarget(), null, 'the active account is left out: stay');
+  c.setSettings({ autoSwitchSkip: [] });
+
+  reply['x-tok'] = use(60); // still has room
+  await refresh();
+  assert.equal(c.autoSwitchTarget(), null);
+  reply['x-tok'] = use(10, 100); // a full week counts as out
+  reply['y-tok'] = use(100);
+  reply['z-tok'] = use(10, 100);
+  await refresh();
+  assert.equal(c.autoSwitchTarget(), null, 'nobody has anything left: stay');
 });

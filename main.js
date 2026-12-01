@@ -167,7 +167,26 @@ async function watchUsage() {
       }
     }
   }
+  await autoSwitch();
   rebuildTray();
+}
+
+// Auto switch (Settings): the active account ran out, so move to the one with the most left. Claude Code picks the new login
+// up on its next start, hence the reload hint.
+let autoSwitchErr = '';
+async function autoSwitch() {
+  const to = core.autoSwitchTarget();
+  if (!to) return;
+  const all = core.list().profiles, from = all.find((p) => p.active), next = all.find((p) => p.name === to);
+  try {
+    await core.use(to);
+    autoSwitchErr = '';
+    changed();
+    notify(`Switched to ${labelOf(next)}: ${labelOf(from)} hit its limit. Reload VS Code to apply.`);
+  } catch (e) {
+    if (e.message !== autoSwitchErr) notify(`Couldn't switch to ${labelOf(next)}. ${e.message}`); // once per distinct error, not every 5 minutes
+    autoSwitchErr = e.message;
+  }
 }
 
 // --- tray / menu bar ---
