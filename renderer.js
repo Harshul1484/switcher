@@ -16,6 +16,7 @@ let settings = {};
 let best = null; // account with the most usage left
 let openMenu = null, editing = null, draft = '', dragName = null;
 const labelOf = (p) => p.label || p.name;
+const tagBadge = (t) => (t ? el('span', { className: `badge ${t.kind}`, textContent: t.text }) : '');
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -142,7 +143,7 @@ function card(p, i) {
   more.setAttribute('aria-expanded', String(openMenu === p.name));
   const li = el('li', { draggable: !editing },
     el('div', { className: 'row' }, info,
-      p.name === best && !p.active ? el('span', { className: 'badge best', textContent: 'Most left' }) : '',
+      tagBadge(statusTag({ usage: usage[p.name]?.data, error: usage[p.name]?.kind, active: p.active, best: p.name === best, managed: sessions.autoStart })),
       p.active ? el('span', { className: 'badge', textContent: 'Active' }) : p.ready ? button('Use', () => use(p.name)) : '',
       more, openMenu === p.name ? cardMenu(p, i) : ''),
     p.ready ? usageBlock(p.name) : '',

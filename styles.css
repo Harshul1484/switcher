@@ -107,6 +107,11 @@ button.link { background: transparent; border-color: transparent; padding: 0 8px
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
 .badge.best { background: transparent; box-shadow: inset 0 0 0 1px var(--focus); }
 .badge.best::before { background: var(--focus); }
+.badge.bad { background: transparent; box-shadow: inset 0 0 0 1px var(--error); }
+.badge.bad::before { background: var(--error); }
+.badge.warn { background: transparent; box-shadow: inset 0 0 0 1px var(--label-amber); }
+.badge.warn::before { background: var(--label-amber); }
+.badge.info::before { display: none; }
 
 /* Colour labels */
 .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; background: var(--label, transparent); }

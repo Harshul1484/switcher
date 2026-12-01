@@ -1,9 +1,10 @@
 // Quick switcher: opened by the global shortcut. Type to filter, arrows to choose, Enter to switch, Esc to close.
 const $ = (id) => document.getElementById(id);
 const HINT = '↑ ↓ to choose · Enter to switch · Esc to close';
-let items = [], sel = 0, best = null;
-const usage = {};
+let items = [], sel = 0, best = null, managed = false;
+const usage = {}, failed = {}; // failed: name -> error name (Expired, ...)
 const labelOf = (p) => p.label || p.name;
+const tag = (t) => (t ? el('span', { className: `badge ${t.kind}`, textContent: t.text }) : '');
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -28,8 +29,8 @@ function render() {
     el('span', { className: `dot ${p.color || 'none'}`, ariaHidden: 'true' }),
     el('div', { className: 'who' }, labelOf(p), el('small', { textContent: [p.email, p.org].filter(Boolean).join(' · ') })),
     u ? el('span', { className: 'mini', textContent: `Session ${Math.round(u.session.pct)}% · Week ${Math.round(u.week.pct)}%` }) : '',
-    p.active ? el('span', { className: 'badge', textContent: 'Active' })
-      : p.name === best ? el('span', { className: 'badge best', textContent: 'Most left' }) : '');
+    p.active ? el('span', { className: 'badge', textContent: 'Active' }) : '',
+    tag(statusTag({ usage: u, error: failed[p.name], active: p.active, best: p.name === best, managed, pinned: p.pinned })));
   }));
   if (!list.length) $('results').append(el('li', { className: 'empty', textContent: items.length ? 'No matching account' : 'No accounts yet' }));
   $('q').setAttribute('aria-activedescendant', list.length ? `opt-${sel}` : '');
@@ -53,9 +54,10 @@ async function load() {
   sel = Math.max(0, items.findIndex((p) => !p.active)); // start on the first account you'd switch to
   render();
   for (const p of items) { // cached by core: no extra requests to Anthropic
-    try { usage[p.name] = await window.call('usage', p.name); } catch {}
+    try { usage[p.name] = await window.call('usage', p.name); failed[p.name] = null; } catch (e) { failed[p.name] = String(e.message).match(/'call': (\w+):/)?.[1]; }
   }
   try { best = await window.call('best'); } catch {}
+  try { managed = (await window.call('sessions')).autoStart; } catch {}
   render();
 }
 

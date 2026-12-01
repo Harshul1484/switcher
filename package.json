@@ -19,6 +19,7 @@
       "main.js",
       "preload.js",
       "core.js",
+      "tags.js",
       "renderer.js",
       "index.html",
       "styles.css",

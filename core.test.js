@@ -359,3 +359,28 @@ test('macOS Keychain writes go through stdin while short and as arguments for bi
     cp.execFileSync = real;
   }
 });
+
+test('status tag: one tag per account, by priority', () => {
+  const { statusTag } = require('./tags');
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const at = (min) => new Date(now + min * 60e3).toISOString();
+  const u = (session, week, sMin = 120, wMin = 3000) => ({ session: { pct: session, resetsAt: at(sMin) }, week: { pct: week, resetsAt: at(wMin) } });
+  const text = (o) => statusTag({ now, ...o })?.text;
+
+  assert.equal(text({ usage: u(100, 50, 125), best: true, pinned: true, error: 'Expired' }), 'Expired', 'an expired login beats everything');
+  assert.equal(text({ usage: u(100, 50, 125), best: true }), 'Limit hit · 2h 5m', 'full: with the reset time');
+  assert.equal(text({ usage: u(10, 100, 120, 3000) }), 'Limit hit · 2d', 'a full week counts too');
+  assert.equal(text({ usage: u(85, 10), best: true }), 'Almost out');
+  assert.equal(text({ usage: u(30, 30), best: true, pinned: true }), 'Most left');
+  assert.equal(text({ usage: u(30, 30, 20), pinned: true }), 'Resets in 20m');
+  assert.equal(text({ usage: { session: { pct: 0, resetsAt: null }, week: { pct: 0, resetsAt: at(3000) } }, managed: true }), 'Fresh');
+  assert.equal(text({ usage: u(30, 30), managed: true, pinned: true }), 'Session running');
+  assert.equal(text({ usage: u(30, 30), managed: false, pinned: true }), 'Pinned');
+  assert.equal(text({ usage: u(30, 30) }), undefined);
+  assert.equal(text({ pinned: true }), 'Pinned', 'no usage yet');
+  assert.equal(text({ usage: u(100, 50, -5) , best: false }), undefined, 'a session whose reset has passed is empty again');
+
+  // The active account keeps its Active badge and only gets the urgent tags next to it.
+  assert.equal(text({ usage: u(30, 30, 20), active: true, pinned: true }), undefined);
+  assert.equal(text({ usage: u(85, 30), active: true }), 'Almost out');
+});

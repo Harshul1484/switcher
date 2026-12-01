@@ -3,8 +3,9 @@ const $ = (id) => document.getElementById(id);
 const MAC = navigator.userAgent.includes('Mac');
 const labelOf = (p) => p.label || p.name;
 const clean = (e) => String(e.message || e).replace(/^Error invoking remote method 'call': \w+: /, '');
-let profiles = [], best = null;
+let profiles = [], best = null, managed = false;
 const usage = {}; // name -> usage, or null when it couldn't load
+const failed = {}; // name -> error name (Expired, ...)
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -30,6 +31,8 @@ function ring(u) {
   return s;
 }
 
+const tagged = (t) => (t ? el('span', { className: `badge ${t.kind}`, textContent: t.text }) : '');
+
 function row(p) {
   const u = usage[p.name];
   const week = u ? Math.round(u.week.pct) : null;
@@ -42,8 +45,8 @@ function row(p) {
   ring(u),
   el('div', { className: 'who' },
     el('div', { className: 'name' }, el('span', { textContent: labelOf(p) }),
-      p.active ? el('span', { className: 'badge', textContent: 'Active' })
-        : p.name === best ? el('span', { className: 'badge best', textContent: 'Most left' }) : ''),
+      p.active ? el('span', { className: 'badge', textContent: 'Active' }) : '',
+      tagged(statusTag({ usage: u, error: failed[p.name], active: p.active, best: p.name === best, managed, pinned: p.pinned }))),
     el('div', { className: 'week' }, 'Week',
       el('progress', { max: 100, value: week ?? 0, className: week >= 80 ? 'high' : '' }),
       el('span', { textContent: week == null ? '–' : `${week}%` }))));
@@ -70,9 +73,10 @@ async function load() {
   render();
   // Cached by core (at most one request per account every 10 minutes), so opening the popup doesn't ask Anthropic again.
   await Promise.all(profiles.map(async (p) => {
-    try { usage[p.name] = await window.call('usage', p.name); } catch { usage[p.name] = null; }
+    try { usage[p.name] = await window.call('usage', p.name); failed[p.name] = null; } catch (e) { usage[p.name] = null; failed[p.name] = String(e.message).match(/'call': (\w+):/)?.[1]; }
   }));
   try { best = await window.call('best'); } catch {}
+  try { managed = (await window.call('sessions')).autoStart; } catch {}
   render();
 }
 

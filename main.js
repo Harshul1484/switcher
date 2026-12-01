@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const core = require('./core');
+const { statusTag } = require('./tags');
 
 // Apps started from the macOS Dock/Finder or a Linux app menu don't get the login shell's PATH, so `claude`
 // (in ~/.local/bin, Homebrew, npm's bin...) wouldn't be found. Ask the user's shell once, plus the usual install dirs.
@@ -202,6 +203,8 @@ function rebuildTray() {
   try { profiles = core.list().profiles.filter((p) => p.ready); best = core.bestAccount(); } catch {}
   const s = core.getSettings();
   const active = profiles.find((p) => p.active);
+  const managed = core.getSessions().autoStart;
+  const tagText = (p) => statusTag({ usage: lastUsage[p.name], error: expiredSeen.has(p.name) ? 'Expired' : null, active: p.active, best: p.name === best, managed, pinned: p.pinned })?.text;
   const usageText = (u) => (u ? `${Math.round(u.session.pct)}% session · ${Math.round(u.week.pct)}% week` : '');
   const au = active && usageText(lastUsage[active.name]);
   tray.setToolTip(active ? `Switcher · ${labelOf(active)}${au ? ` · ${au}` : ''}` : 'Switcher');
@@ -213,7 +216,7 @@ function rebuildTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: profiles.length ? 'Use account' : 'No accounts yet', enabled: false },
     ...profiles.map((p) => ({
-      label: labelOf(p) + (lastUsage[p.name] ? `   ${usageText(lastUsage[p.name])}` : '') + (p.name === best && !p.active ? '  (most left)' : ''),
+      label: labelOf(p) + (lastUsage[p.name] ? `   ${usageText(lastUsage[p.name])}` : '') + (tagText(p) ? `  (${tagText(p)})` : ''),
       type: 'radio', checked: p.active,
       click: () => useAccount(p.name).catch((e) => { notify(e.message); rebuildTray(); }),
     })),
