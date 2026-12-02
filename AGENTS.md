@@ -23,7 +23,7 @@ An Electron desktop app (Windows, macOS, Linux) that stores several Claude Code 
 | `docs/logo/` | Logo masters; see DESIGN.md → Logo. |
 | `llms.txt` | For AI assistants answering questions about Switcher or installing it: summary, install commands per OS, usage, links. |
 | `docs/FAQ.md` | User questions, install problems, and every user-facing message with its fix. |
-| `site/` | The website at harshul1484.github.io/switcher. `site/build.js` (no dependencies) fills `site/index.html` from `docs/FAQ.md` and `llms.txt` into `_site/`; `.github/workflows/pages.yml` publishes it on pushes to `main`. FAQ entries must stay in `**Question?**` + answer form. |
+| `site/` | The website at harshul1484.github.io/switcher. `site/build.js` (no dependencies) fills `site/index.html` from `docs/FAQ.md` and `llms.txt` into `_site/`; `.github/workflows/pages.yml` publishes it on pushes to `main`. FAQ entries must stay in `**Question?**` + answer form. Its fonts (Unbounded, Atkinson Hyperlegible; OFL, licences included) are served from `site/assets/fonts`, never from a third party, so visitors contact no one but GitHub. |
 | `index.html`, `styles.css` | Markup and the design tokens and components (see DESIGN.md). |
 | `core.test.js` | `node:test` suite with a fake home directory, fake `fetch` and fake `child_process.spawn`. |
 | `.github/workflows/ci.yml` | Branches and pull requests: test and package on all three systems. |
