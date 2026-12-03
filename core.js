@@ -146,15 +146,75 @@ function startLogin(name) {
   return openTerminal(dir, 'claude auth login');
 }
 
+// --- sign-in in a private window ---
+// A browser already signed in to one Claude account would hand that account to the new sign-in. Claude Code opens the sign-in
+// link with $BROWSER when it's set, so we point it at a script that opens the default browser's private window.
+// Safari has no command-line private mode, and an unknown browser gets no script: both keep the normal tab.
+const PRIVATE_FLAGS = [[/edge/i, '--inprivate'], [/firefox|librewolf|waterfox/i, '-private-window'], [/opera/i, '--private'],
+  [/chrome|chromium|brave|vivaldi/i, '--incognito']];
+const privateFlag = (s) => PRIVATE_FLAGS.find(([re]) => re.test(s))?.[1] || null;
+const MAC_BROWSERS = { 'com.google.chrome': 'Google Chrome', 'com.brave.browser': 'Brave Browser', 'com.microsoft.edgemac': 'Microsoft Edge',
+  'org.mozilla.firefox': 'Firefox', 'com.vivaldi.vivaldi': 'Vivaldi', 'org.chromium.chromium': 'Chromium', 'com.operasoftware.opera': 'Opera' };
+
+// browser: the exe path (Windows), bundle id (macOS) or .desktop Exec line (Linux). Returns the opener script, or null.
+function privateScript(platform, browser) {
+  if (!browser) return null;
+  if (platform === 'win32') {
+    const flag = privateFlag(path.win32.basename(browser));
+    return flag && `@echo off\r\nstart "" "${browser}" ${flag} "%~1"\r\n`;
+  }
+  if (platform === 'darwin') {
+    const app = MAC_BROWSERS[browser.toLowerCase()], flag = app && privateFlag(app);
+    return flag && `#!/bin/sh\nexec open -na ${shq(app)} --args ${flag} "$1"\n`;
+  }
+  const flag = privateFlag(browser), cmd = browser.replace(/\s+(%[a-zA-Z]|@@u?)(?=\s|$)/g, '').trim(); // drop field codes and flatpak's @@ markers
+  return flag && cmd && `#!/bin/sh\nexec ${cmd} ${flag} "$1"\n`;
+}
+
+// The default web browser, in the form privateScript takes. Throws when it can't tell.
+function defaultBrowser() {
+  const run = (c, a) => cp.execFileSync(c, a, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 });
+  if (process.platform === 'win32') {
+    const prog = /ProgId\s+REG_SZ\s+(\S+)/.exec(run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice', '/v', 'ProgId']))[1];
+    const open = /REG_SZ\s+(.+)/.exec(run('reg', ['query', `HKCR\\${prog}\\shell\\open\\command`, '/ve']))[1].trim();
+    return /^"([^"]+)"/.exec(open)?.[1] || open.split(/\s/)[0];
+  }
+  if (MAC) {
+    const block = run('defaults', ['read', 'com.apple.LaunchServices/com.apple.launchservices.secure', 'LSHandlers']).split('}')
+      .find((b) => /LSHandlerURLScheme = https;/.test(b));
+    return /LSHandlerRoleAll = "?([\w.-]+)"?;/.exec(block)[1];
+  }
+  const desktop = run('xdg-settings', ['get', 'default-web-browser']).trim();
+  const dirs = [process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'),
+    ...(process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')];
+  for (const d of dirs) {
+    const f = path.join(d, 'applications', desktop);
+    if (fs.existsSync(f)) return /^Exec=(.*)$/m.exec(fs.readFileSync(f, 'utf8'))[1];
+  }
+  return null;
+}
+
+function privateOpener() {
+  try {
+    const script = privateScript(process.platform, defaultBrowser());
+    if (!script) return null;
+    const f = path.join(root(), process.platform === 'win32' ? 'open-private.cmd' : 'open-private.sh');
+    fs.mkdirSync(root(), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(f, script, { mode: 0o755 });
+    return f;
+  } catch { return null; } // no default browser we can read: the normal window, as before
+}
+
 // Opens a terminal running `cmd` for this profile. Returns the same command for running by hand
 // (shown on Linux, where there may be no terminal app we know).
 const shq = (s) => `'${s.replace(/'/g, `'\\''`)}'`; // POSIX shell single-quoting
 function openTerminal(configDir, cmd) {
-  const manual = `CLAUDE_CONFIG_DIR=${shq(configDir)} ${cmd}`;
+  const browser = privateOpener();
+  const manual = `${browser ? `BROWSER=${shq(browser)} ` : ''}CLAUDE_CONFIG_DIR=${shq(configDir)} ${cmd}`;
   if (process.platform === 'win32') {
-    // `start` opens a new console window; it inherits CLAUDE_CONFIG_DIR from env.
+    // `start` opens a new console window; it inherits CLAUDE_CONFIG_DIR (and BROWSER) from env.
     cp.spawn('cmd.exe', ['/c', 'start', '"Claude login"', 'cmd', '/c', `"${cmd} & pause"`],
-      { env: { ...process.env, CLAUDE_CONFIG_DIR: configDir }, windowsVerbatimArguments: true, windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+      { env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, ...(browser && { BROWSER: browser }) }, windowsVerbatimArguments: true, windowsHide: true, detached: true, stdio: 'ignore' }).unref();
     return { manual: `set CLAUDE_CONFIG_DIR=${configDir} && ${cmd}` };
   }
   const line = `${manual}; echo; echo 'Done. You can close this window.'`;
@@ -585,5 +645,5 @@ module.exports = {
   list, startLogin, ...api, retryUsage, getSessions, setSessions, keepSessions,
   bind, unbind, configDirFor, refreshFolders, launcherFile,
   getSettings, setSettings, setAccountMeta, reorder, bestAccount, autoSwitchTarget, usageAlerts, LABEL_COLORS,
-  kcWrite, // for the tests; the app only calls it on macOS
+  kcWrite, privateScript, // for the tests; the app only calls kcWrite on macOS
 };
