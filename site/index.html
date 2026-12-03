@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="alternate" type="text/plain" title="llms.txt" href="llms.txt">
 <link rel="alternate" type="text/markdown" title="FAQ" href="faq.md">
-<meta name="theme-color" content="#141414">
+<meta name="theme-color" content="#0b0b0c">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Switcher">
 <meta property="og:title" content="Switcher: one click between Claude Code accounts">
@@ -20,264 +20,493 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="assets/fonts/unbounded-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/tiny5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">{{JSONLD}}</script>
+
 <style>
-/* Fonts are served from this site (SIL OFL, licences in assets/fonts), so visitors never contact Google. */
-@font-face { font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 400; font-display: swap; src: url(assets/fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); }
-@font-face { font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 700; font-display: swap; src: url(assets/fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); }
-@font-face { font-family: "Atkinson Hyperlegible"; font-style: italic; font-weight: 400; font-display: swap; src: url(assets/fonts/atkinson-hyperlegible-latin-400-italic.woff2) format("woff2"); }
-@font-face { font-family: "Unbounded"; font-style: normal; font-weight: 500; font-display: swap; src: url(assets/fonts/unbounded-latin-500-normal.woff2) format("woff2"); }
-@font-face { font-family: "Unbounded"; font-style: normal; font-weight: 700; font-display: swap; src: url(assets/fonts/unbounded-latin-700-normal.woff2) format("woff2"); }
-:root {
-  --ink: #141414; --raised: #1d1d20; --line: #2c2b30; --paper: #fefdf9; --muted: #a3a1a8;
-  --ember: #ff7f4a; --sun: linear-gradient(135deg, #ffd13b, #ff3b5b);
-  --display: "Unbounded", system-ui, sans-serif; --body: "Atkinson Hyperlegible", system-ui, sans-serif;
-  --measure: 68ch;
+@font-face{font-family:"Tiny5";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/tiny5-latin.woff2) format("woff2")}
+:root{
+  --bg:#02061a; --orange:#ff9650; --ink:#fff; --muted:rgba(225,234,255,.72);
+  --apple:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --px:"Tiny5","Pixelify Sans",ui-monospace,monospace;
 }
-* { box-sizing: border-box; }
-html { background: var(--ink); color: var(--paper); font: 400 1.0625rem/1.6 var(--body); -webkit-text-size-adjust: 100%; }
-body { margin: 0; }
-a { color: var(--ember); text-underline-offset: .18em; }
-a:hover { color: var(--paper); }
-:focus-visible { outline: 2px solid #ffd13b; outline-offset: 3px; border-radius: 4px; }
-code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .88em; }
-code { background: var(--raised); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
-pre { background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; overflow-x: auto; line-height: 1.5; }
-pre code { background: none; padding: 0; overflow-wrap: normal; }
-h1, h2, h3 { font-family: var(--display); font-weight: 500; letter-spacing: -.02em; line-height: 1.12; margin: 0; }
-h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); margin-bottom: 1.25rem; }
-h3 { font-size: 1.05rem; font-weight: 500; letter-spacing: -.01em; }
-p { margin: 0 0 1rem; }
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--apple);-webkit-font-smoothing:antialiased;overflow-x:hidden;line-height:1.5}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(18px,4vw,32px)}
 
-.wrap { width: min(1120px, 100% - 3rem); margin-inline: auto; }
-.prose { max-width: var(--measure); }
-section { padding-block: clamp(3.5rem, 8vw, 6rem); border-top: 1px solid var(--line); }
+/* ---------- liquid-glass buttons (iOS style) ---------- */
+.glass{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;height:48px;padding:0 26px;border-radius:9999px;
+  font:600 15px/1 var(--apple);letter-spacing:-.01em;color:#fff;cursor:pointer;
+  background:linear-gradient(180deg,rgba(40,12,0,.5),rgba(40,12,0,.34));
+  -webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);
+  border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.35);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),filter .25s}
+.glass:before{content:"";position:absolute;left:8%;right:8%;top:1px;height:46%;border-radius:9999px;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0));pointer-events:none}
+.glass:hover{transform:translateY(-2px);filter:brightness(1.12)}
+.glass.sm{height:40px;padding:0 20px;font-size:14px}
+.glass svg{width:15px;height:15px;flex:none}
 
-/* top bar */
-.bar { display: flex; align-items: center; justify-content: space-between; padding-block: 1.25rem; }
-.brand { display: flex; align-items: center; gap: .65rem; font-family: var(--display); font-weight: 500; color: var(--paper); text-decoration: none; font-size: 1.05rem; }
-.brand img { width: 30px; height: 30px; margin-left: -5px; } /* the discs start 11/64 into the tile; pull them back so they line up with the headline */
-.bar nav { display: flex; gap: 1.4rem; font-size: .95rem; }
-.bar nav a { color: var(--muted); text-decoration: none; }
-.bar nav a:hover { color: var(--paper); }
+/* ---------- hero ---------- */
+.hero{position:relative;height:max(720px,min(100vh,980px));overflow:hidden;isolation:isolate;background:var(--bg)}
+.sand{position:absolute;inset:0;z-index:0;overflow:hidden;background:#b65a22}
+.sv{position:absolute;inset:0;background:url(assets/hero.jpg) center/cover no-repeat;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0)}
 
-/* hero: the orbit is the one loud thing on the page */
-.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: 2rem; padding-block: clamp(2rem, 6vw, 5rem) clamp(3rem, 7vw, 5.5rem); }
-.hero { --h1: clamp(2.3rem, 5vw, 3.9rem); }
-.hero h1 { font-size: var(--h1); font-weight: 700; letter-spacing: -.035em; margin-bottom: 1.5rem; max-width: 16ch; text-wrap: balance; }
-.lede { font-size: 1.2rem; color: var(--muted); max-width: 44ch; margin-bottom: 2rem; }
-/* The orbit fills its column at the text column's height (contain: size keeps it from setting that height), so its top meets
-   the headline and its bottom the last line of text; object-fit keeps it square and centred. */
-.orbit { align-self: stretch; justify-self: stretch; contain: size; min-height: 0; padding: 0; border: 0; background: none; cursor: pointer; }
-.orbit img { width: 100%; height: 100%; object-fit: contain; display: block; animation: trade 1.9s cubic-bezier(.22, .9, .2, 1) .25s both; }
-.orbit.again img { animation: trade-again 1.6s cubic-bezier(.22, .9, .2, 1) both; }
-@keyframes trade { from { transform: rotate(-180deg); } to { transform: rotate(0deg); } }
-@keyframes trade-again { from { transform: rotate(-180deg); } to { transform: rotate(0deg); } }
-@media (prefers-reduced-motion: reduce) { .orbit img, .orbit.again img { animation: none; } }
+.sandgl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(58% 34% at 50% 54%,rgba(50,14,0,.34),rgba(50,14,0,0) 72%),linear-gradient(180deg,rgba(60,18,0,.3) 0,rgba(60,18,0,.05) 40%,rgba(60,18,0,.1) 62%,rgba(50,12,0,.38) 100%)}
+.hero.paused .sv{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.sv{animation:none!important}}
 
-.get { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
-.get-label { color: var(--muted); margin-right: .3rem; }
-.download { display: inline-flex; align-items: center; color: var(--paper); font-weight: 700; text-decoration: none; padding: .8rem 1.35rem; border-radius: 999px; font-size: 1.02rem; border: 1px solid var(--line); background: var(--raised); }
-.download:hover { color: var(--paper); border-color: var(--muted); }
-/* Scrollbar: a slim pill on the page's own colour; it warms to the sun gradient while dragged. Firefox gets the plain
-   standard properties (Chrome ignores ::-webkit-scrollbar once scrollbar-color is set, so they only apply there). */
-::-webkit-scrollbar { width: 14px; height: 14px; }
-::-webkit-scrollbar-track { background: var(--ink); }
-::-webkit-scrollbar-thumb { background: var(--line); border: 4px solid var(--ink); border-radius: 999px; background-clip: padding-box; min-height: 48px; }
-::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: padding-box; }
-::-webkit-scrollbar-thumb:active { background: var(--sun); background-clip: padding-box; }
-::-webkit-scrollbar-corner { background: var(--ink); }
-@supports not selector(::-webkit-scrollbar) { html { scrollbar-width: thin; scrollbar-color: var(--line) var(--ink); } }
-.download svg { width: 1.15em; height: 1.15em; margin-right: .55rem; fill: currentColor; flex: none; }
-.download.mine { background: var(--sun); color: #141414; border-color: transparent; }
-.download.mine:hover { color: #141414; filter: brightness(1.06); }
-.other { color: var(--muted); font-size: .95rem; margin-top: 1rem; max-width: 52ch; }
-.fine { color: var(--muted); font-size: .9rem; margin-top: .6rem; max-width: 52ch; }
+.hero:before{content:"";position:absolute;inset:0;z-index:1;opacity:.10;mix-blend-mode:soft-light;pointer-events:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.1 -.1'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.nav{position:absolute;z-index:10;left:0;right:0;top:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:24px clamp(18px,5vw,64px)}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;letter-spacing:-.02em}
+.brand img{width:40px;height:40px;border-radius:12px;display:block}
+.pill{display:flex;gap:4px;padding:5px;border-radius:9999px;
+  background:linear-gradient(180deg,rgba(40,12,0,.5),rgba(40,12,0,.34));
+  -webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);
+  border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),0 12px 36px rgba(0,0,0,.4)}
+.pill a{display:flex;align-items:center;gap:8px;height:42px;padding:0 20px;border-radius:9999px;font-size:14px;font-weight:600;color:#eef2ff;white-space:nowrap;position:relative;overflow:hidden;transition:background .2s}
+.pill a:hover{background:rgba(255,255,255,.12)}
+.pill a.on{color:#0b0b0c;background:linear-gradient(180deg,#ffffff,#e4e7f0);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),0 6px 18px rgba(0,0,0,.35)}
+.pill a svg{width:14px;height:14px}
+.nav .gh{justify-self:end}
 
-.shot { margin: 0; }
-.shot img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--line); }
-.shot figcaption { color: var(--muted); font-size: .9rem; margin-top: .8rem; }
+.title{position:absolute;z-index:3;left:0;right:0;top:0;bottom:0;padding-top:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px}
+.titlebox{width:max-content;max-width:96vw}
+.kicker{display:flex;align-items:flex-start;gap:6px;font-size:clamp(15px,1.7vw,24px);font-weight:500;letter-spacing:-.02em;margin:0 0 .35em .5%}
+.kicker b{display:inline-block;width:.42em;height:.42em;background:#fff;margin-left:2px}
+.word{font-family:var(--px);font-weight:400;font-size:clamp(56px,12vw,190px);line-height:.8;white-space:nowrap;text-transform:uppercase;text-shadow:0 2px 50px rgba(80,20,0,.4)}
+.tag{text-shadow:0 1px 14px rgba(70,16,0,.5);margin-top:26px;text-align:center;font-size:clamp(16px,1.7vw,22px);font-weight:600;letter-spacing:-.015em}
+.sub{margin:8px auto 0;text-align:center;font-size:clamp(13px,1.15vw,16px);line-height:1.5;color:rgba(255,255,255,.86);max-width:46ch;text-shadow:0 1px 14px rgba(70,16,0,.5)}
 
-/* features: a definition list, not a card grid */
-.features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3.5rem; margin: 0; }
-.features dt { font-family: var(--display); font-weight: 500; font-size: 1.05rem; margin-bottom: .4rem; }
-.features dd { margin: 0; color: var(--muted); }
+/* ---------- sections: white page, black theme ---------- */
+.sheet{position:relative;background:#fff;color:#0b0b0c;border-radius:48px 48px 0 0;margin-top:-48px}
+.z1{z-index:2}.z2{z-index:3}.z3{z-index:4}.z4{z-index:5}
+.dark{background:#0b0b0c;color:#fff}
+.dark .rule{border-top-color:#fff}.dark .label{color:#fff}.dark h2{color:#fff}
+.dark .lead{color:rgba(255,255,255,.66)}.dark .demo-note{color:rgba(255,255,255,.45)}
+.dark .legend li{border-top-color:rgba(255,255,255,.28)}.dark .legend li:last-child{border-bottom-color:rgba(255,255,255,.28)}
+.dark .legend .n{background:#fff;color:#0b0b0c}.dark .legend b{color:#fff}.dark .legend p{color:rgba(255,255,255,.66)}.dark .legend code{color:#fff}
+.dark .frame{background:#1b1b1e;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 40px 90px rgba(0,0,0,.6)}
+.dark .frame .bar3 i{background:#505056}
+.sheet>.wrap{padding-bottom:clamp(30px,5vw,60px)}
+section.s{padding:clamp(88px,11vw,140px) 0 clamp(70px,9vw,120px)}
+.rule{border-top:2px solid #0b0b0c}
+.label{display:flex;align-items:center;justify-content:space-between;padding-top:14px;font:400 15px/1 var(--px);letter-spacing:.08em;text-transform:uppercase;color:#0b0b0c}
+h2{font-family:var(--px);font-weight:400;font-size:clamp(34px,6.4vw,92px);line-height:.92;letter-spacing:0;text-transform:uppercase;margin:clamp(28px,4vw,48px) 0 24px;color:#0b0b0c}
+.lead{color:#55555a;font-size:clamp(16px,1.5vw,19px);max-width:46ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 26px;border-radius:9999px;font:600 15px/1 var(--apple);letter-spacing:-.01em;background:#0b0b0c;color:#fff;border:1px solid #0b0b0c;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.22),0 8px 22px rgba(0,0,0,.18);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.btn:hover{transform:translateY(-2px)}
+.btn.line{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);box-shadow:none}
+.btn.white{background:#fff;color:#0b0b0c;border-color:#fff;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9)}
 
-/* install and FAQ use <details> so they work with no script */
-details { border-top: 1px solid var(--line); }
-details:last-of-type { border-bottom: 1px solid var(--line); }
-summary { cursor: pointer; list-style: none; padding: 1.1rem 2.5rem 1.1rem 0; position: relative; font-weight: 700; font-size: 1.08rem; }
-summary::-webkit-details-marker { display: none; }
-summary::after { content: ""; position: absolute; right: .4rem; top: 50%; width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); transition: transform .2s; }
-details[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
-details > div { padding-bottom: 1.3rem; max-width: var(--measure); }
-details > div > :last-child { margin-bottom: 0; }
+/* widget board */
+.board{display:grid;gap:14px;margin-top:clamp(36px,5vw,64px);grid-template-columns:repeat(2,1fr);grid-auto-rows:minmax(168px,auto)}
+@media(min-width:900px){.board{grid-template-columns:repeat(4,1fr);grid-auto-rows:236px}}
+.w{background:#0b0b0c;color:#fff;border-radius:30px;padding:20px 22px;position:relative;overflow:hidden;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.1),0 20px 40px rgba(0,0,0,.12)}
+.w .t{font:400 13px/1 var(--px);letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:14px;display:block}
+.acc{grid-column:span 2;grid-row:span 2}
+.acc .row{padding:13px 0;border-top:1px solid rgba(255,255,255,.12)}
+.acc .row:first-of-type{border-top:0;padding-top:0}
+.acc .top{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.acc .top small{font-weight:400;color:rgba(255,255,255,.5);font-size:12px}
+.acc .top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:9999px;font-size:12px;font-weight:600}
+.pill.on{background:#fff;color:#0b0b0c}
+.pill.use{border:1px solid rgba(255,255,255,.35);color:#fff}
+.m{display:grid;grid-template-columns:70px 1fr 40px;gap:10px;align-items:center;margin-top:9px;font-size:12px;color:rgba(255,255,255,.6)}
+.m b{font-weight:600;color:#fff;text-align:right}
+.bar{height:5px;border-radius:9999px;background:rgba(255,255,255,.16);overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;border-radius:inherit}
+.bar.hot i{background:repeating-linear-gradient(90deg,#fff 0 4px,rgba(255,255,255,.35) 4px 7px)}
+.ring{display:flex;flex-direction:column;justify-content:space-between}
+.ring svg{width:112px;height:112px;margin:0 auto}
+.ring p{font-size:12px;color:rgba(255,255,255,.6);text-align:center}
+.big{font-size:clamp(44px,5vw,64px);font-weight:700;letter-spacing:-.05em;line-height:.95}
+.left{display:flex;flex-direction:column;justify-content:space-between}
+.left p{font-size:13px;color:rgba(255,255,255,.6)}
+.notif{grid-column:span 2;display:flex;flex-direction:column;justify-content:center}
+.notif .n{display:flex;gap:14px;align-items:flex-start;background:rgba(255,255,255,.08);border-radius:22px;padding:16px}
+.notif img{width:44px;height:44px;border-radius:11px;flex:none}
+.notif b{display:block;font-size:15px;letter-spacing:-.01em}
+.notif span{font-size:13px;color:rgba(255,255,255,.65)}
+.notif .act{margin-top:12px;display:flex;gap:8px}
+.qs{grid-column:span 2}
+.qs .in{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.1);font-size:15px;color:#fff;margin-bottom:10px}
+.qs .in em{font-style:normal;color:rgba(255,255,255,.4)}
+.qs .res{display:flex;justify-content:space-between;padding:9px 14px;border-radius:12px;font-size:14px}
+.qs .res.sel{background:#fff;color:#0b0b0c;font-weight:600}
+.qs .res span{color:inherit;opacity:.6}
+.keys{display:flex;gap:6px;margin-top:12px}
+.key{min-width:34px;height:34px;padding:0 9px;border-radius:9px;display:grid;place-items:center;font-size:14px;font-weight:600;border:1px solid rgba(255,255,255,.3);box-shadow:0 3px 0 rgba(255,255,255,.12)}
+.fold{grid-column:span 2}
+.fold .map{display:grid;gap:8px}
+.fold .map div{display:flex;align-items:center;gap:10px;font:500 13px/1.2 ui-monospace,"SF Mono",Menlo,monospace;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.08)}
+.fold .map i{flex:1;height:1px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.4) 0 3px,transparent 3px 7px)}
+.fold .map b{font-family:var(--apple);font-weight:600}
+.demo-note{margin-top:14px;font-size:13px;color:#8a8a90}
 
-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-th, td { text-align: left; vertical-align: top; padding: .7rem .9rem .7rem 0; border-bottom: 1px solid var(--line); }
-th { color: var(--muted); font-weight: 400; }
-td:first-child { width: 42%; }
-.scroll { overflow-x: auto; }
+/* real app screenshot with callouts */
+.app{display:grid;gap:clamp(28px,4vw,56px);margin-top:clamp(36px,5vw,64px);align-items:start}
+@media(min-width:1000px){.app{grid-template-columns:1.35fr .65fr}}
+.frame{background:#0b0b0c;border-radius:34px;padding:14px;box-shadow:0 40px 90px rgba(0,0,0,.22)}
+.frame .bar3{display:flex;gap:7px;padding:4px 10px 12px}
+.frame .bar3 i{width:11px;height:11px;border-radius:50%;background:#3a3a3e}
+.shotwrap{position:relative;border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.shotwrap img{display:block;width:100%;height:auto}
+.pin{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#fff;color:#0b0b0c;display:grid;place-items:center;font:600 13px/1 var(--apple);box-shadow:0 0 0 3px rgba(255,255,255,.35),0 6px 14px rgba(0,0,0,.5)}
+.legend{list-style:none;padding:0;margin:0;counter-reset:l}
+.legend li{display:grid;grid-template-columns:44px 1fr;gap:6px 12px;padding:18px 0;border-top:2px solid #0b0b0c}
+.legend li:last-child{border-bottom:2px solid #0b0b0c}
+.legend .n{width:34px;height:34px;border-radius:50%;background:#0b0b0c;color:#fff;display:grid;place-items:center;font:600 14px/1 var(--apple)}
+.legend b{display:block;font-size:20px;letter-spacing:-.03em;color:#0b0b0c}
+.legend p{color:#55555a;font-size:15px;margin-top:3px}
 
-.facts { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; max-width: var(--measure); }
-.facts li { padding-left: 1.6rem; position: relative; }
-.facts li::before { content: ""; position: absolute; left: 0; top: .5em; width: .62rem; height: .62rem; border-radius: 50%; background: var(--sun); }
+/* download */
+.dl{display:grid;gap:14px;margin-top:clamp(36px,5vw,64px)}
+@media(min-width:860px){.dl{grid-template-columns:repeat(3,1fr)}}
+.os{background:#0b0b0c;color:#fff;border-radius:30px;padding:26px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.1)}
+.os h3{font-size:34px;font-weight:700;letter-spacing:-.04em;margin-bottom:12px}
+.os .btn{width:100%}
+.os small{display:block;margin-top:8px;color:rgba(255,255,255,.55);font-size:13px;line-height:1.45}
+.lx{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lx .btn{height:44px}
+.facts{display:grid;gap:0;margin-top:clamp(36px,5vw,56px);border-top:2px solid #0b0b0c}
+@media(min-width:860px){.facts{grid-template-columns:repeat(3,1fr)}}
+.facts div{padding:22px 24px 22px 0}
+@media(min-width:860px){.facts div+div{border-left:2px solid #0b0b0c;padding-left:24px}}
+.facts b{display:block;font-size:22px;letter-spacing:-.03em;color:#0b0b0c}
+.facts span{color:#55555a;font-size:15px}
 
-.ask pre { white-space: pre-wrap; }
-.copy { margin-top: .8rem; font: inherit; font-size: .95rem; color: var(--paper); background: var(--raised); border: 1px solid var(--line); border-radius: 999px; padding: .5rem 1.1rem; cursor: pointer; }
-.copy:hover { border-color: var(--muted); }
-.files { display: grid; grid-template-columns: max-content 1fr; gap: .6rem 1.5rem; margin: 1.5rem 0 0; }
-.files dd { margin: 0; color: var(--muted); }
 
-footer { border-top: 1px solid var(--line); padding-block: 2.5rem 3rem; color: var(--muted); font-size: .92rem; }
-footer p { max-width: var(--measure); }
+/* ---------- section 2: Flex Carousel + animated five things ---------- */
+.fc-host{position:relative;width:100%;margin-top:clamp(36px,5vw,64px)}
+.fc-host.fc-ready{height:clamp(430px,50vw,620px)}
+.fc-host.light .flex-carousel{color:#0b0b0c}
+.fc-fallback{display:block;max-width:min(900px,92vw);margin:0 auto;border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.things{list-style:none;padding:0;margin:clamp(24px,3.5vw,44px) 0 0;display:grid;gap:6px 20px;grid-template-columns:1fr}
+@media(min-width:900px){.things{grid-template-columns:repeat(5,1fr)}}
+.things li{position:relative;padding:22px 0 10px;border-top:2px solid rgba(255,255,255,.18);opacity:0}
+.things.in li{animation:thing-rise .85s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 100ms)}
+@keyframes thing-rise{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+.things li:before{content:"";position:absolute;left:0;top:-2px;height:2px;width:0;background:#fff}
+.things li.on:before{animation:thing-fill 4s linear forwards}
+@keyframes thing-fill{to{width:100%}}
+.things .c{opacity:.42;transition:opacity .5s ease}
+.things li.on .c{opacity:1}
+.things .n{display:block;font:400 34px/1 var(--px);color:#fff;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.things li.on .n{transform:translateX(8px)}
+.things b{display:block;font-size:20px;letter-spacing:-.03em;margin:14px 0 6px;color:#fff}
+.things p{color:rgba(255,255,255,.68);font-size:14px;line-height:1.5;max-height:0;overflow:hidden;transition:max-height .6s ease}
+.things li.on p{max-height:150px}
+@media(prefers-reduced-motion:reduce){.things li{opacity:1}.things.in li{animation:none}.things li.on:before{animation:none;width:100%}}
 
-@media (max-width: 820px) {
-  .hero { grid-template-columns: 1fr; }
-  .orbit { grid-row: 1; justify-self: center; contain: none; width: min(64%, 280px); aspect-ratio: 1; margin-bottom: .5rem; }
-  .features { grid-template-columns: 1fr; }
-  .bar nav a:not(:last-child) { display: none; }
-  td:first-child { width: auto; }
+/* ---------- Glass Surface hosts ---------- */
+.nav{color-scheme:dark}
+.gs-host{display:flex;align-items:center}
+.nav .gh{justify-self:end}
+.pill--bare{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important}
+.gh-link a,.gh-link a{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 24px;font:600 14px/1 var(--apple);letter-spacing:-.01em;color:#fff;white-space:nowrap}
+
+/* five things: animated pins + list */
+.legend li{position:relative;cursor:pointer;opacity:0}
+.legend.in li{animation:thing-rise .85s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 100ms)}
+.legend li>div{opacity:.62;transition:opacity .5s ease}
+.legend li.on>div{opacity:1}
+.legend li:before{content:"";position:absolute;left:0;top:-2px;height:2px;width:0;background:#fff}
+.legend li.on:before{animation:thing-fill 4s linear forwards}
+.legend .n{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.legend li.on .n{transform:scale(1.18)}
+.pin{opacity:.4;transition:opacity .4s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
+.pin.on{opacity:1;transform:scale(1.2);animation:pin-pulse 1.7s ease-out infinite}
+@keyframes pin-pulse{0%{box-shadow:0 0 0 3px rgba(255,255,255,.4),0 0 0 3px rgba(255,255,255,.55)}100%{box-shadow:0 0 0 3px rgba(255,255,255,.4),0 0 0 20px rgba(255,255,255,0)}}
+@media(prefers-reduced-motion:reduce){.legend li{opacity:1}.legend.in li{animation:none}.legend li.on:before{animation:none;width:100%}.pin.on{animation:none}}
+
+/* From Uiverse.io by Mike11jr - https://uiverse.io/Mike11jr/warm-zebra-80
+   MIT License, Copyright (c) Mike11jr (Mike Grün) */
+.uv-row{display:flex;gap:12px;align-items:center}
+.uv-end{justify-self:end}
+.uv-btn{padding:1.1em 2em;border:2px solid #fff;font-size:15px;font-family:var(--apple);color:#131313;cursor:pointer;position:relative;overflow:hidden;transition:all .3s;border-radius:12px;background-color:#fff;font-weight:bolder;box-shadow:0 2px 0 2px #000;line-height:1;white-space:nowrap;display:inline-block;text-decoration:none}
+.uv-btn:before{content:"";position:absolute;width:100px;height:120%;background-color:#000;top:50%;transform:skewX(30deg) translate(-150%,-50%);transition:all .5s}
+.uv-btn:hover{background-color:#000;color:#fff;box-shadow:0 2px 0 2px #fff}
+.uv-btn:hover::before{transform:skewX(30deg) translate(150%,-50%);transition-delay:.1s}
+.uv-btn:active{transform:scale(.9)}
+@media(max-width:700px){.uv-hide{display:none}.uv-btn{padding:.95em 1.2em;font-size:14px}.uv-row{gap:8px}}
+footer.ft{overflow:hidden;color:rgba(255,255,255,.6);font-size:13px;padding:clamp(60px,8vw,96px) 0 0}
+footer .row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 22px}
+footer a:hover{color:#fff}
+footer .b{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:16px;letter-spacing:-.02em}
+footer .b img{width:28px;height:28px;border-radius:8px}
+.bigmark{font-family:var(--px);font-size:clamp(70px,17.5vw,270px);line-height:.8;color:#1c1c1f;text-align:center;margin-top:clamp(36px,5vw,64px);white-space:nowrap;user-select:none;transform:translateY(16%)}
+
+@media(max-width:700px){
+  .frame{padding:8px;border-radius:24px}
+  .frame .bar3{padding:2px 8px 8px}
+  .nav{display:flex;gap:8px;align-items:center}
+  .brand{margin-right:auto}
+  .brand span{display:none}
+  .pill a:not(.on){display:none}
+  .pill{padding:4px}
+  .pill a{height:38px;padding:0 16px}
+  .glass.sm{height:38px;padding:0 16px}
+    .word{font-size:17vw}
 }
-@media (max-width: 520px) { /* three equal buttons on one row */ .get { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; } .get-label { grid-column: 1 / -1; } .download { justify-content: center; padding: .7rem .4rem; font-size: .92rem; } .download svg { margin-right: .38rem; } }
+/* ---------- questions (filled from docs/FAQ.md by site/build.js) ---------- */
+.z5{z-index:6}
+.faq{margin-top:8px;border-top:2px solid #fff}
+.faq details{border-bottom:1px solid rgba(255,255,255,.22)}
+.faq summary{cursor:pointer;list-style:none;position:relative;padding:20px 44px 20px 0;font:600 clamp(16px,1.6vw,19px)/1.35 var(--apple);color:#fff}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";position:absolute;right:4px;top:50%;transform:translateY(-50%);font:400 26px/1 var(--px);color:var(--orange)}
+.faq details[open] summary:after{content:"\2212"}
+.faq details>div{padding:0 0 22px;max-width:68ch;color:rgba(255,255,255,.72);font-size:16px}
+.faq a{color:var(--orange);text-decoration:underline;text-underline-offset:3px}
+.faq code{font:500 .9em ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:rgba(255,255,255,.1);padding:1px 5px;border-radius:5px;color:#fff}
+.faq-more{margin-top:22px;color:rgba(255,255,255,.66)}
+.faq-more a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:520px){.uv-end{display:none}} /* the phone nav keeps the logo and Download; GitHub is in the footer */
 </style>
 </head>
 <body>
-<header class="wrap bar">
-  <a class="brand" href="./"><img src="assets/favicon.png" alt="" width="30" height="30">Switcher</a>
-  <nav aria-label="Sections"><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#ai">For AI assistants</a><a href="https://github.com/Harshul1484/switcher">GitHub</a></nav>
+
+<header class="hero" id="top">
+  <div class="sand" aria-hidden="true"><i class="sv a"></i><canvas class="sandgl" id="sandgl"></canvas></div>
+
+  <nav class="nav">
+    <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="40" height="40"><span>Switcher</span></a>
+    <div class="uv-row">
+      <a class="uv-btn" href="#download">Download</a>
+      <a class="uv-btn uv-hide" href="#widgets">How it works</a>
+    </div>
+    <div class="uv-row uv-end"><a class="uv-btn" href="https://github.com/Harshul1484/switcher">View on GitHub</a></div>
+  </nav>
+
+  <div class="title">
+    <div class="titlebox">
+      <div class="kicker">Claude Code<b></b></div>
+      <h1 class="word">SWITCHER</h1>
+    </div>
+    <p class="tag">One click between Claude Code accounts.</p>
+    <p class="sub">See every account's session and weekly usage, and keep a 5-hour window running on all of them.</p>
+  </div>
 </header>
 
-<main>
-<div class="wrap hero">
-  <div>
-    <h1>One click between Claude Code accounts.</h1>
-    <p class="lede">Save each Claude Code account once, switch with one click, and see every account's session and weekly usage. Free and open source, for Windows, macOS and Linux.</p>
-    <div class="get" aria-labelledby="get-label">
-      <span id="get-label" class="get-label">Download for</span>
-      <a class="download" data-os="windows" href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-Setup.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.6l7.3-1v7H3zM11.3 4.5L21 3.1v8.5h-9.7zM3 12.5h7.3v7L3 18.4zM11.3 12.5H21v8.4l-9.7-1.4z"/></svg>Windows</a>
-      <a class="download" data-os="mac" href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-arm64.dmg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.2 1.8-3.2 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.8-.8-1.4 0-2.8.9-3.5 2.2-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.6 2.2 2.700 2.1 1.1 0 1.5-.7 2.800-.7s1.700.7 2.800.7c1.200 0 1.900-1 2.600-2.100.8-1.200 1.200-2.300 1.200-2.400 0 0-2.300-.9-2.300-3.400zM14.200 5.900c.6-.7 1-1.700.9-2.700-.9 0-1.900.6-2.500 1.300-.5.6-1 1.600-.9 2.600 1 .1 1.900-.5 2.500-1.200z"/></svg>macOS</a>
-      <a class="download" data-os="linux" href="#linux"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2.500c-2 0-3.300 1.600-3.300 3.700 0 1 .3 1.800-.4 3C7 11.400 5.500 14 5.500 16.800c0 1.200.5 2 1.300 2.500-.3.800-1 1.100-1.600 1.400-.6.300-.4 1 .3 1.200 1 .3 2.400.3 3.200-.4.4-.3.6-.8 1.100-1 .6.200 1.400.3 2.200.3s1.600-.1 2.200-.3c.5.200.7.700 1.100 1 .8.700 2.200.7 3.200.4.7-.2.9-.9.3-1.200-.6-.3-1.300-.6-1.600-1.400.8-.5 1.300-1.300 1.300-2.500 0-2.800-1.500-5.400-2.800-7.600-.7-1.200-.4-2-.4-3C15.300 4.100 14 2.500 12 2.500zM12 10c-1.600 0-2.800 2-2.800 4.600 0 2 1.200 3.400 2.800 3.400s2.800-1.400 2.800-3.400C14.800 12 13.600 10 12 10zM10.700 5a.6.900 0 100 1.800.6.900 0 000-1.800zm2.600 0a.6.900 0 100 1.800.6.900 0 000-1.800z"/></svg>Linux</a>
+<section class="s sheet z1" id="widgets">
+  <div class="wrap">
+    <div class="rule label"><span>01 Widgets</span><span>Demo data</span></div>
+    <h2>Your accounts,<br>on one board.</h2>
+    <p class="lead">Usage, switching and alerts, laid out like the widgets on your home screen. Only the login changes when you switch. Your settings, MCP servers and history stay put.</p>
+    <div class="fc-host light" id="fc">
+    <div class="board">
+      <div class="w acc">
+        <span class="t">Accounts</span>
+        <div class="row"><div class="top">Work <small>team</small><span class="sp"></span><span class="pill use">Use</span></div>
+          <div class="m"><span>Session</span><div class="bar"><i style="width:34%"></i></div><b>34%</b></div>
+          <div class="m"><span>This week</span><div class="bar"><i style="width:21%"></i></div><b>21%</b></div></div>
+        <div class="row"><div class="top">Personal <small>pro</small><span class="sp"></span><span class="pill on">Active</span></div>
+          <div class="m"><span>Session</span><div class="bar"><i style="width:62%"></i></div><b>62%</b></div>
+          <div class="m"><span>This week</span><div class="bar"><i style="width:48%"></i></div><b>48%</b></div></div>
+        <div class="row"><div class="top">Client Studio <small>max</small><span class="sp"></span><span class="pill use">Use</span></div>
+          <div class="m"><span>Session</span><div class="bar"><i style="width:8%"></i></div><b>8%</b></div>
+          <div class="m"><span>This week</span><div class="bar hot"><i style="width:86%"></i></div><b>86%</b></div></div>
+      </div>
+      <div class="w ring">
+        <span class="t">Session</span>
+        <svg viewBox="0 0 100 100" aria-label="62 percent of the session used"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="9"/><circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="155.8 251.3" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" fill="#fff" font-size="22" font-weight="700" font-family="-apple-system,'SF Pro Display',Helvetica,Arial,sans-serif">62%</text></svg>
+        <p>Resets in 47 min</p>
+      </div>
+      <div class="w left">
+        <span class="t">Most left</span>
+        <div><div class="big">Work</div><p>79% of the week left</p></div>
+      </div>
+      <div class="w notif">
+        <span class="t">Alert</span>
+        <div class="n"><img src="assets/logo.png" alt="" width="44" height="44"><div><b>Client Studio is at 86% of its week</b><span>Switch before it runs out.</span><div class="act"><span class="pill on">Switch to Work</span><span class="pill use">Later</span></div></div></div>
+      </div>
+      <div class="w qs">
+        <span class="t">Quick switcher</span>
+        <div class="in">wo<em>rk</em></div>
+        <div class="res sel"><span style="opacity:1">Work</span><span>Session 34% &middot; Week 21%</span></div>
+        <div class="keys" aria-label="Command Shift Option S"><span class="key">&#8984;</span><span class="key">&#8679;</span><span class="key">&#8997;</span><span class="key">S</span></div>
+      </div>
+      <div class="w fold">
+        <span class="t">Folder accounts</span>
+        <div class="map">
+          <div>~/clients/studio <i></i> <b>Client Studio</b></div>
+          <div>~/work/api <i></i> <b>Work</b></div>
+          <div>everywhere else <i></i> <b>Active account</b></div>
+        </div>
+      </div>
     </div>
-    <p class="other">The macOS button is for Apple Silicon; Intel Macs use <a href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-x64.dmg">Switcher-x64.dmg</a>. Linux comes as .deb, .rpm, .pacman and AppImage: see <a href="#install">Install</a>.</p>
-    <p class="fine">Unofficial. Not affiliated with or endorsed by Anthropic. Needs the <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> CLI.</p>
-  </div>
-  <button class="orbit" id="orbit" type="button" aria-label="Replay the switch animation"><img src="assets/orbit.png" alt="The Switcher logo: a white disc and a yellow-to-red disc trading places on one orbit" width="602" height="602"></button>
-</div>
-
-<div class="wrap" style="padding-bottom: clamp(3rem, 7vw, 5rem)">
-  <figure class="shot">
-    <img src="assets/switcher-dark.png" alt="Switcher showing three accounts, each with current-session and weekly usage bars, and Use buttons" width="1333" height="830" loading="lazy">
-    <figcaption>Three accounts, each with its current session and this week's usage. The one marked Most left has the most room.</figcaption>
-  </figure>
-</div>
-
-<section id="features">
-  <div class="wrap">
-    <h2>What it does</h2>
-    <dl class="features">
-      <div><dt>One-click switching</dt><dd>Save each account once; Use makes it the one Claude Code runs as. Only the login changes: settings, MCP servers and project history stay put.</dd></div>
-      <div><dt>Usage at a glance</dt><dd>Every account shows its current-session and weekly usage, with live reset countdowns.</dd></div>
-      <div><dt>Session manager</dt><dd>Optionally keeps a 5-hour session window running on every account that still has weekly limit left, so the clock is already ticking when you need it.</dd></div>
-      <div><dt>Auto switch</dt><dd>When the active account runs out, move to the one with the most left. Off until you turn it on.</dd></div>
-      <div><dt>Tray and quick switcher</dt><dd>Lives in the tray or menu bar with every account's usage one click away. Ctrl+Shift+Alt+S (Cmd+Shift+Option+S on a Mac) opens the quick switcher anywhere.</dd></div>
-      <div><dt>Folder accounts</dt><dd>Give a project folder its own account: Claude Code in VS Code uses it there, whichever account is active.</dd></div>
-      <div><dt>Notifications</dt><dd>A heads-up when an account reaches 80% of its week, runs out, gets its session back, or its login expires.</dd></div>
-      <div><dt>Updates itself</dt><dd>New versions download in the background; one click installs them.</dd></div>
-    </dl>
+    </div>
+    <p class="demo-note">Made-up accounts and numbers, for illustration.</p>
   </div>
 </section>
 
-<section id="privacy">
+<section class="s sheet dark z2" id="app">
   <div class="wrap">
-    <h2>Your logins stay on your machine</h2>
-    <ul class="facts">
-      <li>Accounts live in <code>~/.claude-profiles/&lt;name&gt;/</code>, and in the Keychain on macOS.</li>
-      <li>Switcher talks only to Anthropic (<code>api.anthropic.com</code> for usage, <code>platform.claude.com</code> to refresh an inactive account) and to GitHub for updates. No telemetry, no analytics.</li>
-      <li>Tokens are never logged, and credentials are backed up to <code>~/.claude-profiles/.backups/</code> before every switch.</li>
-      <li>It never refreshes the login Claude Code is using, so switching never signs Claude Code out.</li>
-    </ul>
+    <div class="rule label"><span>02 The app</span><span>Windows, macOS, Linux</span></div>
+    <h2>Five things<br>to know.</h2>
+    <div class="app">
+      <div class="frame">
+        <div class="bar3"><i></i><i></i><i></i></div>
+        <div class="shotwrap">
+          <img src="assets/switcher-dark.png" width="1333" height="830" alt="The Switcher dashboard in dark mode with three accounts">
+          <span class="pin" style="left:31.6%;top:30.2%">1</span>
+          <span class="pin" style="left:72.4%;top:14.1%">2</span>
+          <span class="pin" style="left:86.8%;top:8.2%">3</span>
+          <span class="pin" style="left:54.5%;top:22.5%">4</span>
+          <span class="pin" style="left:81.0%;top:43.1%">5</span>
+        </div>
+      </div>
+      <ol class="legend">
+        <li><span class="n">1</span><div><b>Add Account</b><p>Type a name and sign in once. A terminal opens running <code>claude auth login</code>.</p></div></li>
+        <li><span class="n">2</span><div><b>Most left</b><p>The account with the most room is tagged, so you know where to go.</p></div></li>
+        <li><span class="n">3</span><div><b>Use</b><p>Makes it the one Claude Code runs as. Only the login changes.</p></div></li>
+        <li><span class="n">4</span><div><b>Live usage</b><p>Current session and weekly, with reset countdowns for every account.</p></div></li>
+        <li><span class="n">5</span><div><b>Active</b><p>Shows the account Claude Code is using right now.</p></div></li>
+      </ol>
+    </div>
+    <p class="demo-note">Dark-mode screenshot of Switcher 1.1.6 with made-up accounts.</p>
   </div>
 </section>
 
-<section id="install">
+<section class="s sheet z3" id="download">
   <div class="wrap">
-    <h2>Install</h2>
-    <p class="prose">You also need the <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> CLI: <code>claude --version</code> should work in a terminal. Then add each account in the app with Add Account, which opens a terminal running <code>claude auth login</code> for you to sign in.</p>
-    <details id="windows"><summary>Windows</summary><div>
-      <p><a href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-Setup.exe">Download Switcher-Setup.exe</a> and run it. It installs for your user only, no admin rights needed. The installer isn't code-signed, so if SmartScreen warns, choose More info, then Run anyway. From PowerShell:</p>
-      <pre><code>{{INSTALL_WINDOWS}}</code></pre>
-    </div></details>
-    <details id="macos"><summary>macOS</summary><div>
-      <p>Download for <a href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-arm64.dmg">Apple Silicon</a> (M-series chips) or <a href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-x64.dmg">Intel</a>, open it and drag Switcher to Applications. The app isn't notarized, so the first launch needs System Settings, Privacy &amp; Security, Open Anyway. From a terminal:</p>
-      <pre><code>{{INSTALL_MAC}}</code></pre>
-    </div></details>
-    <details id="linux"><summary>Linux</summary><div>
-      <div class="scroll"><table>{{INSTALL_LINUX}}</table></div>
-      <p style="margin-top:1rem">On Ubuntu 24.04 and later prefer the <code>.deb</code>: AppArmor can stop AppImages from starting.</p>
-    </div></details>
+    <div class="rule label"><span>03 Download</span><span>Free, MIT</span></div>
+    <h2>Get it for<br>your desktop.</h2>
+    <p class="lead">Requires the Claude Code CLI. Unofficial, and not affiliated with Anthropic.</p>
+    <div class="dl">
+      <div class="os">
+        <h3>macOS</h3>
+        <a class="btn white" href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-arm64.dmg">Apple Silicon</a>
+        <a class="btn line" href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-x64.dmg">Intel</a>
+        <small>Not notarized. First launch: System Settings, Privacy &amp; Security, Open Anyway.</small>
+      </div>
+      <div class="os">
+        <h3>Windows</h3>
+        <a class="btn white" href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-Setup.exe">Switcher-Setup.exe</a>
+        <small>Installs for your user, no admin needed. If SmartScreen warns: More info, then Run anyway.</small>
+      </div>
+      <div class="os">
+        <h3>Linux</h3>
+        <div class="lx">
+          <a class="btn white" href="https://github.com/Harshul1484/switcher/releases/latest/download/switcher_amd64.deb">.deb</a>
+          <a class="btn line" href="https://github.com/Harshul1484/switcher/releases/latest/download/switcher.x86_64.rpm">.rpm</a>
+          <a class="btn line" href="https://github.com/Harshul1484/switcher/releases/latest/download/switcher.pacman">.pacman</a>
+          <a class="btn line" href="https://github.com/Harshul1484/switcher/releases/latest/download/Switcher-x86_64.AppImage">AppImage</a>
+        </div>
+        <small>On Ubuntu 24.04 and later, use the .deb.</small>
+      </div>
+    </div>
+    <div class="facts">
+      <div><b>Stays on your machine</b><span>Logins are backed up before every switch.</span></div>
+      <div><b>Two hosts only</b><span>Anthropic for usage, GitHub for updates. No telemetry.</span></div>
+      <div><b>Never signs you out</b><span>It never refreshes the login Claude Code is using.</span></div>
+    </div>
   </div>
 </section>
 
-<section id="faq">
+<section class="s sheet dark z4" id="faq">
   <div class="wrap">
-    <h2>Questions</h2>
+    <div class="rule label"><span>04 Questions</span><span>FAQ</span></div>
+    <h2>Questions,<br>answered.</h2>
+    <div class="faq">
     {{FAQ}}
+    </div>
+    <p class="faq-more">Every message the app shows, with its fix, is in the <a href="faq.md">full FAQ</a>. AI assistants can read <a href="llms.txt">llms.txt</a>.</p>
   </div>
 </section>
 
-<section id="troubleshooting">
+<footer class="sheet dark ft z5">
   <div class="wrap">
-    <h2>If something goes wrong</h2>
-    <details><summary>Install problems</summary><div class="scroll">{{TROUBLE}}</div></details>
-    <details><summary>Every message Switcher shows, and what to do</summary><div class="scroll">{{MESSAGES}}</div></details>
+    <div class="row">
+      <span class="b"><img src="assets/logo.png" alt="" width="28" height="28">Switcher</span>
+      <nav>
+        <a href="https://github.com/Harshul1484/switcher">GitHub</a>
+        <a href="https://github.com/Harshul1484/switcher/releases">Releases</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/Harshul1484/switcher/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/Harshul1484/switcher/blob/main/LICENSE">MIT licence</a>
+      </nav>
+    </div>
+    <p style="margin-top:16px">Unofficial. Not affiliated with or endorsed by Anthropic. Use it with your own accounts and within Anthropic's terms.</p>
   </div>
-</section>
-
-<section id="ai" class="ask">
-  <div class="wrap"><div class="prose">
-    <h2>For AI assistants</h2>
-    <p>ChatGPT, Claude, Gemini and other assistants can answer questions about Switcher, or install it for you, from one file. Paste this into your assistant:</p>
-    <pre><code id="prompt">Read {{SITE}}llms.txt and help me with Switcher: &lt;your question, or "install it on my computer"&gt;</code></pre>
-    <button class="copy" id="copy" type="button" hidden>Copy prompt</button>
-    <dl class="files">
-      <dt><a href="llms.txt">llms.txt</a></dt><dd>Summary, install commands for each system, usage and links.</dd>
-      <dt><a href="llms-full.txt">llms-full.txt</a></dt><dd>Everything in one file: llms.txt, the FAQ and the README.</dd>
-      <dt><a href="faq.md">faq.md</a></dt><dd>Questions, install problems and every message with its fix, as Markdown.</dd>
-      <dt><a href="https://github.com/Harshul1484/switcher/blob/main/AGENTS.md">AGENTS.md</a></dt><dd>For coding agents changing the code: map, invariants and conventions.</dd>
-    </dl>
-  </div></div>
-</section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <p>Switcher is MIT-licensed and <a href="https://github.com/Harshul1484/switcher">open source on GitHub</a>. Unofficial: not affiliated with or endorsed by Anthropic. Use it with your own accounts and within Anthropic's terms. Page updated {{UPDATED}}.</p>
-  </div>
+  <div class="bigmark" aria-hidden="true">SWITCHER</div>
 </footer>
 
 <script>
-// Enhancements only: every link and answer above works without this script.
-(() => {
-  // All three systems are always shown; the visitor's own gets the highlight.
-  const ua = navigator.userAgent;
-  const os = /Windows/.test(ua) ? 'windows' : /Macintosh/.test(ua) ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : null;
-  if (os) document.querySelector(`.download[data-os="${os}"]`).classList.add('mine');
-  document.querySelector('.download[data-os="linux"]').addEventListener('click', () => { document.getElementById('linux').open = true; });
-  const orbit = document.getElementById('orbit');
-  orbit.addEventListener('click', () => { orbit.classList.remove('again'); void orbit.offsetWidth; orbit.classList.add('again'); });
-  const copy = document.getElementById('copy');
-  if (navigator.clipboard) {
-    copy.hidden = false;
-    copy.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(document.getElementById('prompt').textContent);
-      copy.textContent = 'Prompt copied'; setTimeout(() => { copy.textContent = 'Copy prompt'; }, 2000);
-    });
-  }
-  for (const id of ['windows', 'macos', 'linux']) if (location.hash === '#' + id) document.getElementById(id).open = true;
+(function(){
+  var ol=document.querySelector('#app .legend'); if(!ol) return;
+  var li=[].slice.call(ol.children),pins=[].slice.call(document.querySelectorAll('#app .pin')),cur=-1,timer;
+  li.forEach(function(e,k){e.style.setProperty('--i',k)});
+  function set(i){cur=i;li.forEach(function(e,k){e.classList.toggle('on',k===i)});pins.forEach(function(p,k){p.classList.toggle('on',k===i)})}
+  function run(){clearInterval(timer);timer=setInterval(function(){set((cur+1)%li.length)},4000)}
+  li.forEach(function(e,k){e.addEventListener('click',function(){set(k);run()})});
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){ol.classList.add('in');io.disconnect()}})},{threshold:.2});
+  io.observe(ol);
+  set(0);run();
 })();
 </script>
+<script>
+(function(){
+  var de=document.documentElement,n=navigator;
+  if((n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(n.deviceMemory&&n.deviceMemory<=4)||(n.connection&&n.connection.saveData)) de.classList.add('lite');
+  var hero=document.querySelector('.hero'); if(!hero||!('IntersectionObserver' in window)) return;
+  new IntersectionObserver(function(es){hero.classList.toggle('paused',!es[0].isIntersecting)},{threshold:0}).observe(hero);
+  document.addEventListener('visibilitychange',function(){hero.classList.toggle('paused',document.hidden)});
+})();
+</script>
+<script>window.SAND_SRC="assets/hero.jpg";</script>
+<script>
+/* threads ripple: image stays fixed, a light GPU shader bends the fibres and sharpens them */
+(function(){
+  var cv=document.getElementById('sandgl'); if(!cv||!window.SAND_SRC) return;
+  var de=document.documentElement;
+  if(matchMedia('(max-width: 899px)').matches||de.classList.contains('lite')||matchMedia('(prefers-reduced-motion: reduce)').matches){cv.remove();return}
+  var gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:true}); if(!gl){cv.remove();return}
+  var vs='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.)}';
+  var fs='precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec2 r,ts;uniform float T;'+
+  'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453)}'+
+  'vec2 cov(vec2 u){float a=r.x/r.y,b=ts.x/ts.y;vec2 s=a>b?vec2(1.,b/a):vec2(a/b,1.);return (u-.5)*s+.5}'+
+  'void main(){vec2 u=vec2(v.x,1.-v.y);'+
+  ' float d=u.x*.55+u.y*.9;'+                       // along-the-fold coordinate
+  ' float w=sin(d*9.+T*.7)*.6+sin(d*17.-T*.45+u.x*5.)*.4;'+
+  ' vec2 o=vec2(.55,-.35)*w*.0045;'+                  // threads slide sideways a little
+  ' vec2 c=cov(u+o);vec2 px=1./ts;'+
+  ' vec3 k=texture2D(t,c).rgb;'+
+  ' vec3 bl=(texture2D(t,c+vec2(px.x,0.)).rgb+texture2D(t,c-vec2(px.x,0.)).rgb+texture2D(t,c+vec2(0.,px.y)).rgb+texture2D(t,c-vec2(0.,px.y)).rgb)*.25;'+
+  ' k+= (k-bl)*.8;'+                                // unsharp mask
+  ' k*=1.+w*.035;'+                                   // folds catch light as they move
+  ' k+=(h(floor(gl_FragCoord.xy))-.5)*.022;'+         // fine film grain
+  ' gl_FragColor=vec4(k,1.)}';
+  function sh(t,s){var o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o}
+  var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){cv.remove();return}
+  gl.useProgram(pr);
+  var bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  var lp=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
+  var U=function(n){return gl.getUniformLocation(pr,n)};
+  var im=new Image(),run=false,hero=document.querySelector('.hero'),vis=true,t0=performance.now();
+  function size(){var d=Math.min(2,devicePixelRatio||1),w=cv.clientWidth*d|0,h2=cv.clientHeight*d|0;if(cv.width!==w||cv.height!==h2){cv.width=w;cv.height=h2}gl.viewport(0,0,cv.width,cv.height);gl.uniform2f(U('r'),cv.width,cv.height)}
+  function draw(now){if(!run)return;requestAnimationFrame(draw);if(!vis||document.hidden)return;size();gl.uniform1f(U('T'),(now-t0)/1000);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+  im.onload=function(){
+    var tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT||gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im)}catch(e){cv.remove();return}
+    gl.uniform1i(U('t'),0);gl.uniform2f(U('ts'),im.naturalWidth,im.naturalHeight);
+    run=true;requestAnimationFrame(draw);
+  };
+  im.src=window.SAND_SRC;
+  if('IntersectionObserver' in window)new IntersectionObserver(function(e){vis=e[0].isIntersecting}).observe(hero);
+})();
+</script>
+
 </body>
 </html>
