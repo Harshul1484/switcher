@@ -94,6 +94,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.cpSync(path.join(__dirname, 'assets'), path.join(OUT, 'assets'), { recursive: true });
+fs.cpSync(path.join(__dirname, 'redesign'), path.join(OUT, 'redesign'), { recursive: true }); // redesign preview at /redesign/
 fs.copyFileSync(path.join(ROOT, 'docs/screenshots/switcher-dark.png'), path.join(OUT, 'assets/switcher-dark.png'));
 fs.writeFileSync(path.join(OUT, 'llms.txt'), llms);
 fs.writeFileSync(path.join(OUT, 'faq.md'), faqMd.replace(/\]\(\.\.\/README\.md#install\)/, `](${REPO}#install)`).replace(/\]\(\.\.\/llms\.txt\)/, `](${SITE}llms.txt)`));
