@@ -57,7 +57,7 @@ Signing in can't be automated: each account is added in the app (**Add Account**
 
 ## Using it
 
-1. **Add Account**: type a name (an email works). A terminal opens running `claude auth login` in an isolated profile; sign in there.
+1. **Add Account**: type a name (an email works). A terminal opens running `claude auth login` in an isolated profile; sign in there. The sign-in page opens in the default browser's private window (not in Safari), so it can't reuse an account the browser is already signed in to.
 2. **Use**: makes that account the one Claude Code runs as.
 3. **Settings → Keep a 5-hour session running**: keeps a session window open on every account with weekly limit left (it sends a short starting message with Haiku, no tools).
 4. **Settings → Auto switch** (off by default): when the active account's session or week runs out, switch to the account with the most left.

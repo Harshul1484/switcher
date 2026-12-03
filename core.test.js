@@ -524,3 +524,48 @@ test('release notes: unique ids, newest first, short tagged lines (the What’s 
     }
   }
 });
+
+test('sign-in opens the default browser in a private window; unknown browsers and Safari keep the normal tab', () => {
+  const s = core.privateScript;
+  const chrome = String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`;
+  assert.equal(s('win32', chrome), `@echo off\r\nstart "" "${chrome}" --incognito "%~1"\r\n`);
+  assert.match(s('win32', String.raw`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`), / --inprivate "%~1"/);
+  assert.match(s('win32', String.raw`C:\Program Files\Mozilla Firefox\firefox.exe`), / -private-window "%~1"/);
+  assert.match(s('win32', String.raw`C:\Users\you\AppData\Local\BraveSoftware\Brave-Browser\Application\brave.exe`), / --incognito /);
+  assert.equal(s('darwin', 'com.google.chrome'), `#!/bin/sh\nexec open -na 'Google Chrome' --args --incognito "$1"\n`);
+  assert.match(s('darwin', 'org.mozilla.firefox'), /open -na 'Firefox' --args -private-window "\$1"/);
+  assert.equal(s('darwin', 'com.apple.safari'), null, 'Safari has no private flag: normal tab');
+  assert.equal(s('linux', '/usr/bin/google-chrome-stable %U'), '#!/bin/sh\nexec /usr/bin/google-chrome-stable --incognito "$1"\n');
+  assert.equal(s('linux', '/usr/bin/flatpak run --branch=stable --command=firefox --file-forwarding org.mozilla.firefox @@u %u @@'),
+    '#!/bin/sh\nexec /usr/bin/flatpak run --branch=stable --command=firefox --file-forwarding org.mozilla.firefox -private-window "$1"\n', 'flatpak markers dropped');
+  assert.equal(s('win32', String.raw`C:\Apps\somebrowser.exe`), null, 'unknown browser: normal tab');
+  assert.equal(s('linux', null), null);
+});
+
+test('Add Account points Claude Code at the private-window opener when the default browser is known', fileOnly, () => {
+  const cp = require('child_process');
+  const realExec = cp.execFileSync, realSpawn = cp.spawn, spawned = [];
+  const xdg = fs.mkdtempSync(path.join(home, 'xdg-'));
+  fs.mkdirSync(path.join(xdg, 'applications'));
+  fs.writeFileSync(path.join(xdg, 'applications', 'test-chrome.desktop'), '[Desktop Entry]\nName=Chrome\nExec=/usr/bin/google-chrome-stable %U\n');
+  const oldXdg = process.env.XDG_DATA_HOME;
+  process.env.XDG_DATA_HOME = xdg;
+  cp.execFileSync = (cmd, args) => {
+    if (cmd === 'reg') return args.includes('/v') ? '    ProgId    REG_SZ    ChromeHTML\r\n' : String.raw`    (Default)    REG_SZ    "C:\Chrome\chrome.exe" --single-argument %1` + '\r\n';
+    if (cmd === 'defaults') return '(\n    {\n        LSHandlerRoleAll = "com.google.chrome";\n        LSHandlerURLScheme = https;\n    }\n)\n';
+    if (cmd === 'xdg-settings') return 'test-chrome.desktop\n';
+    throw new Error('unexpected ' + cmd);
+  };
+  cp.spawn = (...a) => { spawned.push(a); return { unref() {} }; };
+  try {
+    core.startLogin('private-test');
+    const opener = path.join(home, '.claude-profiles', process.platform === 'win32' ? 'open-private.cmd' : 'open-private.sh');
+    assert.match(fs.readFileSync(opener, 'utf8'), /--incognito/);
+    const [, args, opts] = spawned[0];
+    if (process.platform === 'win32') assert.equal(opts.env.BROWSER, opener);
+    else assert.ok(args.join(' ').includes(`BROWSER='${opener}'`), 'the terminal line sets BROWSER for claude auth login');
+  } finally {
+    cp.execFileSync = realExec; cp.spawn = realSpawn;
+    if (oldXdg === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = oldXdg;
+  }
+});

@@ -10,6 +10,9 @@ A free, open-source (MIT) desktop app for Windows, macOS and Linux that saves se
 **How do I switch Claude Code accounts?**
 Add each account once with **Add Account** (a terminal opens running `claude auth login`; sign in there), then press **Use** on the one you want. New `claude` runs use it straight away. In VS Code, run **Developer: Reload Window**. You can also switch from the tray popup or the quick switcher (Ctrl+Shift+Alt+S, or Cmd+Shift+Option+S on macOS).
 
+**Why does sign-in open in a private window?**
+So the browser can't reuse an account it's already signed in to. **Add Account** and **Reconnect** open the Claude sign-in in your default browser's incognito or private window (Chrome, Edge, Firefox, Brave, Vivaldi, Opera, Chromium). Safari has no way to do this from an app, so there it opens a normal tab: sign out of claude.ai first, or copy the link from the terminal into a private window.
+
 **Do I lose my settings, MCP servers or history when I switch?**
 No. Switcher replaces only the login (`claudeAiOauth`) and the account info (`oauthAccount`). Every other setting in `~/.claude` and `~/.claude.json` stays as it is, including MCP servers and project history.
 

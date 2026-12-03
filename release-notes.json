@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-12-03-private-signin",
+    "date": "2026-12-03",
+    "title": "Sign in privately",
+    "items": [
+      { "tag": "Improved", "text": "Add Account and Reconnect open the sign-in in your browser's incognito window, so it can't pick an account you're already signed in to." }
+    ]
+  },
+  {
     "id": "2026-12-01-tag-names",
     "date": "2026-12-01",
     "title": "Clearer tags",
