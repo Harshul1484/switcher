@@ -12,11 +12,12 @@
   };
 
   // kind: bad (red), warn (amber), best (coral outline), info (plain). Returns null when nothing is worth saying.
-  // Priority: Expired, used up, almost out, Most left, Resets soon, Fresh, Session running, Pinned.
+  // Priority: Expired, sign-in expiring, used up, almost out, Most left, Resets soon, Fresh, Session running, Pinned.
   // An active account only gets the urgent ones (bad, warn), next to its Active badge.
-  function statusTag({ usage, error, active, best, managed, pinned, now = Date.now() } = {}) {
+  function statusTag({ usage, error, active, best, managed, pinned, expiresAt, now = Date.now() } = {}) {
     const tag = (kind, text) => (active && kind !== 'bad' && kind !== 'warn' ? null : { kind, text });
     if (error === 'Expired') return tag('bad', 'Expired');
+    if (expiresAt > now && expiresAt - now <= 3 * 864e5) return tag('warn', `Sign-in expires in ${span(new Date(expiresAt).toISOString(), now)}`);
     const s = usage?.session, w = usage?.week, ps = used(s, now), pw = used(w, now);
     if (usage) {
       // Say which window it is. A full week blocks even after the session resets, so it wins when both are full.

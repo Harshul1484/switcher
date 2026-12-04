@@ -46,7 +46,7 @@ function row(p) {
   el('div', { className: 'who' },
     el('div', { className: 'name' }, el('span', { textContent: labelOf(p) }),
       p.active ? el('span', { className: 'badge', textContent: 'Active' }) : '',
-      tagged(statusTag({ usage: u, error: failed[p.name], active: p.active, best: p.name === best, managed, pinned: p.pinned }))),
+      tagged(statusTag({ usage: u, error: failed[p.name], active: p.active, best: p.name === best, expiresAt: p.signInExpiresAt, managed, pinned: p.pinned }))),
     el('div', { className: 'week' }, 'Week',
       el('progress', { max: 100, value: week ?? 0, className: week >= 80 ? 'high' : '' }),
       el('span', { textContent: week == null ? '–' : `${week}%` }))));

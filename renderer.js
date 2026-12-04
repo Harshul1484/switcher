@@ -60,10 +60,16 @@ function usageBlock(name) {
       ['Offline', 'Expired', 'Limited'].includes(u.kind) ? button('Reconnect', () => reconnect(name, u.kind)) : '');
   }
   const asOf = u.data.stale && new Date(u.data.stale).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const p = data.profiles.find((x) => x.name === name), exp = p?.signInExpiresAt;
+  const expiring = exp > Date.now() && exp - Date.now() <= 3 * 864e5; // same window as the notification and the tag
+  const day = expiring && new Date(exp).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' });
   return el('div', { className: 'usage' }, meter('Current session', u.data.session, false), meter('This week', u.data.week, true),
     asOf ? el('div', { className: 'problem' },
       el('small', { textContent: `Updated ${asOf}` }),
-      button('Reconnect', () => reconnect(name, 'Limited'))) : '');
+      button('Reconnect', () => reconnect(name, 'Limited'))) : '',
+    expiring ? el('div', { className: 'problem' },
+      el('small', { textContent: p.active ? `Sign-in expires ${day}. Use Claude Code to keep it signed in.` : `Sign-in expires ${day}. Reconnect to keep it.` }),
+      p.active ? '' : button('Reconnect', () => reconnect(name, 'Expired'))) : '');
 }
 
 function managerLine(name) {
@@ -181,7 +187,7 @@ function card(p, i) {
   more.setAttribute('aria-expanded', String(openMenu === p.name));
   const li = el('li', { draggable: !editing },
     el('div', { className: 'row' }, info,
-      tagBadge(statusTag({ usage: usage[p.name]?.data, error: usage[p.name]?.kind, active: p.active, best: p.name === best, managed: sessions.autoStart })),
+      tagBadge(statusTag({ usage: usage[p.name]?.data, error: usage[p.name]?.kind, active: p.active, best: p.name === best, expiresAt: p.signInExpiresAt, managed: sessions.autoStart })),
       p.active ? el('span', { className: 'badge', textContent: 'Active' }) : p.ready ? button('Use', () => use(p.name)) : '',
       more, openMenu === p.name ? cardMenu(p, i) : ''),
     p.ready ? usageBlock(p.name) : '',
@@ -292,6 +298,8 @@ function showSettings() {
   $('startAtLogin').checked = settings.startAtLogin;
   $('startAtLogin').disabled = !settings.loginSupported;
   $('notify').checked = settings.notify;
+  $('resetAlerts').checked = settings.resetAlerts;
+  $('resetAlerts').disabled = !settings.notify;
   if (document.activeElement !== $('shortcut')) $('shortcut').value = prettyKey(settings.shortcut);
   $('launcher').value = settings.launcher || '';
   $('copyLauncher').disabled = !settings.launcher;
@@ -317,6 +325,7 @@ async function saveSettings(patch) {
 $('startAtLogin').onchange = () => saveSettings({ startAtLogin: $('startAtLogin').checked });
 $('autoSwitch').onchange = () => saveSettings({ autoSwitch: $('autoSwitch').checked });
 $('notify').onchange = () => saveSettings({ notify: $('notify').checked });
+$('resetAlerts').onchange = () => saveSettings({ resetAlerts: $('resetAlerts').checked });
 $('clearShortcut').onclick = () => saveSettings({ shortcut: '' });
 $('copyLauncher').onclick = async () => {
   await navigator.clipboard.writeText($('launcher').value);
