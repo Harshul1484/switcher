@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-12-04-mac-guide",
+    "date": "2026-12-04",
+    "title": "Mac screens in the VS Code guide",
+    "items": [
+      { "tag": "Improved", "text": "On a Mac, the Folder accounts setup guide now shows real Mac screenshots of each VS Code step." }
+    ]
+  },
+  {
     "id": "2026-12-04-reminders",
     "date": "2026-12-04",
     "title": "Reset reminders and sign-in warnings",
