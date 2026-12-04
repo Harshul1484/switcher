@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-04-reminders",
+    "date": "2026-12-04",
+    "title": "Reset reminders and sign-in warnings",
+    "items": [
+      { "tag": "New", "text": "Reset reminders: an hour before a full limit resets, and when the week is back. Turn them on in Settings → General." },
+      { "tag": "New", "text": "Switcher warns three days before an account's sign-in runs out, with a Reconnect button on its card." }
+    ]
+  },
+  {
     "id": "2026-12-03-private-signin",
     "date": "2026-12-03",
     "title": "Sign in privately",

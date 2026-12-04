@@ -250,7 +250,7 @@ test('labels, colours, pins and order show in the list, are validated, and are c
 
 test('settings have defaults, are validated, and live alongside the session manager config', fileOnly, () => {
   const c = fresh();
-  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
+  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, resetAlerts: false, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
   c.setSettings({ notify: false, shortcut: 'CommandOrControl+Alt+K' });
   assert.deepEqual([c.getSettings().notify, c.getSettings().shortcut], [false, 'CommandOrControl+Alt+K']);
   assert.throws(() => c.setSettings({ shortcut: 'Ctrl+<script>' }), /isn't valid/);
@@ -568,4 +568,56 @@ test('Add Account points Claude Code at the private-window opener when the defau
     cp.execFileSync = realExec; cp.spawn = realSpawn;
     if (oldXdg === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = oldXdg;
   }
+});
+
+test('reset reminders: a full limit resetting within the hour is announced once per reset; the week coming back too', () => {
+  const now = Date.parse('2026-12-04T10:00:00Z');
+  const at = (min) => new Date(now + min * 60e3).toISOString();
+  const u = (s, w, sMin, wMin) => ({ session: { pct: s, resetsAt: at(sMin) }, week: { pct: w, resetsAt: at(wMin) } });
+  assert.deepEqual(core.resetSoon('Work', u(40, 100, 200, 45), now).map((a) => a.text), ["Work's weekly limit resets in 45 min."]);
+  assert.deepEqual(core.resetSoon('Work', u(100, 100, 60, 50), now).map((a) => a.kind), ['weekSoon', 'sessionSoon']);
+  assert.equal(core.resetSoon('Work', u(100, 30, 60, 999), now)[0].text, "Work's session resets in 1 hr.");
+  assert.deepEqual(core.resetSoon('Work', u(100, 30, 61, 999), now), [], 'more than an hour away: not yet');
+  assert.deepEqual(core.resetSoon('Work', u(90, 99, 10, 10), now), [], 'not full: nothing to wait for');
+  assert.deepEqual(core.resetSoon('Work', u(100, 100, -5, -5), now), [], 'already reset');
+  const [a] = core.resetSoon('Work', u(40, 100, 200, 45), now), [b] = core.resetSoon('Work', u(40, 100, 200, 45), now + 60e3);
+  assert.equal(a.key, b.key, 'same reset, same key: announced once');
+  const r = (s, w) => ({ session: { pct: s, resetsAt: at(60) }, week: { pct: w, resetsAt: at(3000) } });
+  assert.deepEqual(core.usageAlerts('Work', r(10, 100), r(10, 4)).map((x) => x.text), ["Work's weekly limit is back."]);
+});
+
+test('sign-in expiry: warned within three days; the active account is told to use Claude Code, others to reconnect', () => {
+  const now = Date.parse('2026-12-04T10:00:00Z'), day = 864e5;
+  assert.equal(core.expiryAlert('Work', now + 2 * day, false, now).text, "Work's sign-in expires in 2 days. Open Switcher to reconnect.");
+  assert.equal(core.expiryAlert('Me', now + 5 * 3600e3, true, now).text, "Me's sign-in expires within a day. Use Claude Code to keep it signed in.");
+  assert.equal(core.expiryAlert('Work', now + 4 * day, false, now), null, 'more than three days away');
+  assert.equal(core.expiryAlert('Work', now - 1, false, now), null, 'already expired: the Expired error handles it');
+  assert.equal(core.expiryAlert('Work', undefined, false, now), null, 'no expiry known');
+  assert.equal(core.expiryAlert('Work', now + day, false, now).key, core.expiryAlert('Work', now + day, false, now + 3600e3).key, 'one warning per expiry');
+});
+
+test('a refresh keeps the new sign-in expiry, and list() reports it', fileOnly, async () => {
+  const c = fresh();
+  put('.claude-profiles/x/.credentials.json', { claudeAiOauth: oauth('X', 'x-old', { expiresAt: 0, refreshTokenExpiresAt: 1 }) });
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('M', 'me', { expiresAt: Date.now() + 864e5, refreshTokenExpiresAt: 12345 }) });
+  put('.claude.json', {});
+  global.fetch = async (url) => (String(url).includes('token')
+    ? new Response(JSON.stringify({ access_token: 'x-new', refresh_token: 'xr-new', expires_in: 3600, refresh_token_expires_in: 30 * 86400 }))
+    : new Response(JSON.stringify({ five_hour: { utilization: 1, resets_at: null }, seven_day: { utilization: 1, resets_at: null } })));
+  const before = Date.now();
+  await c.usage('x');
+  const saved = j('.claude-profiles/x/.credentials.json').claudeAiOauth.refreshTokenExpiresAt;
+  assert.ok(saved >= before + 30 * 864e5 - 5000, 'the refreshed expiry replaces the stale one');
+  const ps = c.list().profiles;
+  assert.equal(ps.find((p) => p.name === 'x').signInExpiresAt, saved);
+});
+
+test('status tag: a sign-in about to run out is flagged before usage tags', () => {
+  const { statusTag } = require('./tags');
+  const now = Date.parse('2026-12-04T10:00:00Z');
+  const full = { session: { pct: 100, resetsAt: new Date(now + 36e5).toISOString() }, week: { pct: 10, resetsAt: null } };
+  assert.equal(statusTag({ now, expiresAt: now + 2 * 864e5, usage: full }).text, 'Sign-in expires in 2d');
+  assert.equal(statusTag({ now, expiresAt: now + 2 * 864e5, active: true }).kind, 'warn', 'shown on the active account too');
+  assert.equal(statusTag({ now, expiresAt: now + 5 * 864e5 }), null, 'far off: nothing');
+  assert.equal(statusTag({ now, expiresAt: now + 864e5, error: 'Expired' }).text, 'Expired');
 });

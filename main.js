@@ -160,6 +160,7 @@ async function useAccount(name) {
 // core.usage serves its cache, so this asks Anthropic at most every 10 minutes per account.
 const lastUsage = {};
 const expiredSeen = new Set();
+const announced = new Set(); // reset reminders and expiry warnings already shown (each key is one reset or one expiry)
 async function watchUsage() {
   let profiles = [];
   try { profiles = core.list().profiles.filter((p) => p.ready); } catch { return; }
@@ -167,7 +168,10 @@ async function watchUsage() {
     try {
       const u = await core.usage(p.name);
       expiredSeen.delete(p.name);
+      const resets = core.getSettings().resetAlerts;
+      for (const a of resets ? core.resetSoon(labelOf(p), u) : []) if (!announced.has(a.key)) { announced.add(a.key); notify(a.text); }
       for (const a of core.usageAlerts(labelOf(p), lastUsage[p.name], u)) {
+        if (a.kind === 'weekReset' && !resets) continue;
         const best = p.active && (a.kind === 'sessionFull' || a.kind === 'weekFull') && core.bestAccount();
         const bestP = best && best !== p.name && profiles.find((x) => x.name === best);
         notify(a.text + (bestP ? ` Most left: ${labelOf(bestP)}.` : ''));
@@ -179,6 +183,10 @@ async function watchUsage() {
         notify(`${labelOf(p)}'s login expired. Open Switcher to reconnect.`);
       }
     }
+  }
+  for (const p of profiles) { // a sign-in about to run out: warn once, three days ahead
+    const w = core.expiryAlert(labelOf(p), p.signInExpiresAt, p.active);
+    if (w && !announced.has(w.key)) { announced.add(w.key); notify(w.text); }
   }
   await autoSwitch();
   rebuildTray();
@@ -236,7 +244,7 @@ function rebuildTray() {
   const s = core.getSettings();
   const active = profiles.find((p) => p.active);
   const managed = core.getSessions().autoStart;
-  const tagOf = (p) => statusTag({ usage: lastUsage[p.name], error: expiredSeen.has(p.name) ? 'Expired' : null, active: p.active, best: p.name === best, managed, pinned: p.pinned });
+  const tagOf = (p) => statusTag({ usage: lastUsage[p.name], error: expiredSeen.has(p.name) ? 'Expired' : null, active: p.active, best: p.name === best, expiresAt: p.signInExpiresAt, managed, pinned: p.pinned });
   const tagText = (p) => tagOf(p)?.text;
   const usageText = (u) => (u ? `${Math.round(u.session.pct)}% session · ${Math.round(u.week.pct)}% week` : '');
   const au = active && usageText(lastUsage[active.name]);

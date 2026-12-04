@@ -115,11 +115,12 @@ const readJsonStr = (s) => { try { return JSON.parse(s); } catch { return null; 
 function list() {
   fs.mkdirSync(root(), { recursive: true, mode: 0o700 });
   const current = activeKey();
+  const liveExpiry = activeOauth()?.refreshTokenExpiresAt;
   const { accounts = {}, order = [], projects = {} } = readConfig();
   const profiles = names().map((name) => {
     const p = loadProfile(name);
     const m = accounts[name] || {};
-    return {
+    const out = {
       name,
       label: m.label || '',
       color: m.color || '',
@@ -130,6 +131,8 @@ function list() {
       org: p?.account?.organizationName || '',
       active: !!p && current !== null && profileKey(name, p.oauth) === current,
     };
+    out.signInExpiresAt = (out.active ? liveExpiry : p?.oauth?.refreshTokenExpiresAt) || null; // when the sign-in itself runs out
+    return out;
   });
   // Pinned first, then the user's order, then new accounts by name.
   const rank = (n) => (order.includes(n) ? order.indexOf(n) : Infinity);
@@ -326,7 +329,8 @@ async function refresh(oauth) {
   if (res.status === 400 || res.status === 401) throw fail('Expired', EXPIRED);
   const t = res.ok ? await res.json() : {};
   if (!t.access_token) throw new Error(`Couldn't refresh login (HTTP ${res.status}).`);
-  return { ...oauth, accessToken: t.access_token, refreshToken: t.refresh_token || oauth.refreshToken, expiresAt: Date.now() + (t.expires_in || 3600) * 1000 };
+  return { ...oauth, accessToken: t.access_token, refreshToken: t.refresh_token || oauth.refreshToken, expiresAt: Date.now() + (t.expires_in || 3600) * 1000,
+    ...(t.refresh_token_expires_in && { refreshTokenExpiresAt: Date.now() + Number(t.refresh_token_expires_in) * 1000 }) }; // else the expiry warning goes stale
 }
 
 // Anthropic rate-limits the usage endpoint per account (HTTP 429). To stay well under it: ask at most every
@@ -442,7 +446,28 @@ function usageAlerts(label, prev, next) {
   if (prev.week.pct < 100 && next.week.pct >= 100) out.push({ kind: 'weekFull', text: `${label} is out of weekly usage until ${day(next.week.resetsAt)}.` });
   if (prev.session.pct < 100 && next.session.pct >= 100) out.push({ kind: 'sessionFull', text: `${label} reached its session limit. It resets ${inTime(next.session.resetsAt)}.` });
   if (prev.session.pct >= 100 && next.session.pct < 100) out.push({ kind: 'sessionReset', text: `${label}'s session has reset.` });
+  if (prev.week.pct >= 100 && next.week.pct < 100) out.push({ kind: 'weekReset', text: `${label}'s weekly limit is back.` });
   return out;
+}
+
+// Reset reminders (opt-in): a full limit that resets within the hour. key is stable per reset, so it's announced once.
+function resetSoon(label, u, now = Date.now()) {
+  return [['week', 'weekly limit'], ['session', 'session']].flatMap(([k, name]) => {
+    const w = u?.[k], left = w?.resetsAt ? Date.parse(w.resetsAt) - now : NaN;
+    if (!(w?.pct >= 100) || !(left > 0 && left <= 60 * 60e3)) return [];
+    const min = Math.max(1, Math.round(left / 60e3));
+    return [{ kind: `${k}Soon`, key: `${label}|${k}|${w.resetsAt}`, text: `${label}'s ${name} resets in ${min >= 60 ? '1 hr' : `${min} min`}.` }];
+  });
+}
+
+// A sign-in that runs out within three days. The active one is kept alive by using Claude Code; others need Reconnect.
+const EXPIRY_WARN = 3 * 864e5;
+function expiryAlert(label, expiresAt, active, now = Date.now()) {
+  const left = expiresAt - now;
+  if (!(left > 0 && left <= EXPIRY_WARN)) return null;
+  const days = Math.ceil(left / 864e5), when = days <= 1 ? 'within a day' : `in ${days} days`;
+  return { key: `${label}|${expiresAt}`, text: active ? `${label}'s sign-in expires ${when}. Use Claude Code to keep it signed in.`
+    : `${label}'s sign-in expires ${when}. Open Switcher to reconnect.` };
 }
 
 // --- config: ~/.claude-profiles/.switcher.json holds the session manager, app settings and account labels ---
@@ -450,11 +475,11 @@ const configFile = () => path.join(root(), '.switcher.json');
 const readConfig = () => readJson(configFile()) || {};
 const writeConfig = (patch) => writeAtomic(configFile(), JSON.stringify({ ...readConfig(), ...patch }, null, 2));
 
-const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
+const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, resetAlerts: false, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
 const getSettings = () => ({ ...DEFAULT_SETTINGS, ...readConfig().settings });
 function setSettings(patch = {}) {
   const next = getSettings();
-  for (const k of ['startAtLogin', 'notify', 'autoSwitch', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['startAtLogin', 'notify', 'resetAlerts', 'autoSwitch', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
   if ('autoSwitchSkip' in patch) next.autoSwitchSkip = [...new Set([].concat(patch.autoSwitchSkip).map(String))].slice(0, 200); // accounts left out
   if ('shortcut' in patch) {
     const s = String(patch.shortcut ?? '');
@@ -644,6 +669,6 @@ const api = { use: serial(use), remove: serial(remove), relogin: serial(relogin)
 module.exports = {
   list, startLogin, ...api, retryUsage, getSessions, setSessions, keepSessions,
   bind, unbind, configDirFor, refreshFolders, launcherFile,
-  getSettings, setSettings, setAccountMeta, reorder, bestAccount, autoSwitchTarget, usageAlerts, LABEL_COLORS,
+  getSettings, setSettings, setAccountMeta, reorder, bestAccount, autoSwitchTarget, usageAlerts, resetSoon, expiryAlert, LABEL_COLORS,
   kcWrite, privateScript, // for the tests; the app only calls kcWrite on macOS
 };

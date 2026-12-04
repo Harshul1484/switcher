@@ -74,5 +74,8 @@ Uninstall the app the usual way for your system. Your accounts stay in `~/.claud
 | … is already used by another app. Try a different shortcut. | Pick another quick-switcher shortcut in Settings, or turn it off. |
 | Choose a project folder, not a whole drive. | Folder accounts need a project folder, not `C:\` or `/`. |
 | claude exited with code … | The session manager's `claude -p` run failed; the rest of the message is Claude Code's own error. |
+| <name>'s sign-in expires in … days. Open Switcher to reconnect. | That account's sign-in runs out soon. Press **Reconnect** on its card and sign in again before it does. |
+| <name>'s sign-in expires … Use Claude Code to keep it signed in. | The active account's sign-in is running out; using Claude Code renews it. |
+| <name>'s weekly limit resets in … / <name>'s weekly limit is back. | Reset reminders (**Settings → General**, off by default). Turn them off there. |
 | Now using <name>. Reload VS Code to apply. | The switch worked. Reload VS Code windows to pick it up. |
 | Still running in the tray. Quit from there. | Closing the window hides it. **Quit** is in the tray (menu bar) menu. |

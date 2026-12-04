@@ -30,7 +30,7 @@ function render() {
     el('div', { className: 'who' }, labelOf(p), el('small', { textContent: [p.email, p.org].filter(Boolean).join(' · ') })),
     u ? el('span', { className: 'mini', textContent: `Session ${Math.round(u.session.pct)}% · Week ${Math.round(u.week.pct)}%` }) : '',
     p.active ? el('span', { className: 'badge', textContent: 'Active' }) : '',
-    tag(statusTag({ usage: u, error: failed[p.name], active: p.active, best: p.name === best, managed, pinned: p.pinned })));
+    tag(statusTag({ usage: u, error: failed[p.name], active: p.active, best: p.name === best, expiresAt: p.signInExpiresAt, managed, pinned: p.pinned })));
   }));
   if (!list.length) $('results').append(el('li', { className: 'empty', textContent: items.length ? 'No matching account' : 'No accounts yet' }));
   $('q').setAttribute('aria-activedescendant', list.length ? `opt-${sel}` : '');
