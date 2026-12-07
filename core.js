@@ -238,14 +238,17 @@ function openTerminal(configDir, cmd) {
   return { manual };
 }
 
-// Each switch leaves a backup of the outgoing login (plain files, owner-only: they hold tokens), so only the newest few are kept.
-const KEEP_BACKUPS = 5;
-function pruneBackups() {
+// A backup of the outgoing login exists while a switch is in progress (plain files, owner-only: they hold tokens). A switch that
+// worked removes its own (see use); what's left is a failed switch or a login that wasn't saved as an account, so keep at most
+// the newest few, and none older than a week.
+const KEEP_BACKUPS = 5, BACKUP_DAYS = 7;
+function pruneBackups(now = Date.now()) {
   const dir = path.join(root(), '.backups');
   try {
-    // Names are ISO timestamps, so a plain sort is oldest-first; anything else in the folder is left alone.
-    const stale = fs.readdirSync(dir).filter((n) => /^\d{4}-\d\d-\d\dT/.test(n)).sort().reverse().slice(KEEP_BACKUPS);
-    for (const n of stale) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
+    // Names are ISO timestamps (colons and the dot replaced by dashes), so a plain sort is oldest-first; anything else is left alone.
+    const names = fs.readdirSync(dir).filter((n) => /^\d{4}-\d\d-\d\dT/.test(n)).sort().reverse();
+    const at = (n) => Date.parse(n.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d+)Z$/, 'T$1:$2:$3.$4Z'));
+    for (const [i, n] of names.entries()) if (i >= KEEP_BACKUPS || now - at(n) > BACKUP_DAYS * 864e5) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
   } catch {} // nothing to prune, or it can't be read: never block a switch over housekeeping
 }
 
@@ -260,12 +263,14 @@ function backup(rawCreds) {
 
 // Refresh tokens rotate, so the outgoing account's newest tokens must go back into its profile.
 function syncBack(oauth, k) {
-  if (!oauth || !k) return;
+  let kept = false; // true once the login is safely stored in an account, so a backup of it is redundant
+  if (!oauth || !k) return kept;
   for (const name of names()) {
     const f = path.join(profileDir(name), '.credentials.json');
     const saved = readJson(f);
-    if (profileKey(name, saved?.claudeAiOauth) === k) writeAtomic(f, JSON.stringify({ ...saved, claudeAiOauth: oauth }));
+    if (profileKey(name, saved?.claudeAiOauth) === k) { writeAtomic(f, JSON.stringify({ ...saved, claudeAiOauth: oauth })); kept = true; }
   }
+  return kept;
 }
 
 function use(name) {
@@ -277,13 +282,16 @@ function use(name) {
   const config = fs.existsSync(activeConfigFile()) ? parseObj(fs.readFileSync(activeConfigFile(), 'utf8'), '~/.claude.json') : {};
 
   const backupDir = backup(cur?.raw);
-  syncBack(curCreds.claudeAiOauth, activeKey());
+  const kept = syncBack(curCreds.claudeAiOauth, activeKey());
   const target = loadProfile(name); // re-read: syncBack may have just refreshed it
   writeActiveCreds(JSON.stringify({ ...curCreds, claudeAiOauth: target.oauth }), cur?.account);
   if (target.account) config.oauthAccount = target.account;
   else delete config.oauthAccount; // Claude Code refetches it; a stale one would show the wrong email
   writeAtomic(activeConfigFile(), JSON.stringify(config, null, 2));
   try { refreshFolders(); } catch {} // the folders' launcher depends on which account is active
+  // It worked, and the outgoing login now lives in its account, so the backup is only another plain copy of tokens: remove it.
+  // If the outgoing login wasn't saved as an account, the backup is the only copy and stays; a failed switch threw before here.
+  if (kept || !curCreds.claudeAiOauth) { fs.rmSync(backupDir, { recursive: true, force: true }); return { backupDir: null }; }
   return { backupDir };
 }
 

@@ -9,7 +9,7 @@ This file is for AI assistants (ChatGPT, Claude, Gemini, Copilot and others) ans
 - Repository: https://github.com/Harshul1484/switcher
 - Latest release: https://github.com/Harshul1484/switcher/releases/latest
 - Cost and licence: free, MIT. No account, telemetry or analytics.
-- What it changes: only the login (`claudeAiOauth` in `~/.claude/.credentials.json`, or the `Claude Code-credentials` Keychain item on macOS) and the account info (`oauthAccount` in `~/.claude.json`). Settings, MCP servers and project history stay put. Credentials are backed up to `~/.claude-profiles/.backups/` before every switch (plain, owner-only files; the newest five are kept). Updates are optional to download automatically: Settings → General.
+- What it changes: only the login (`claudeAiOauth` in `~/.claude/.credentials.json`, or the `Claude Code-credentials` Keychain item on macOS) and the account info (`oauthAccount` in `~/.claude.json`). Settings, MCP servers and project history stay put. The outgoing login is backed up before a switch and the backup is deleted once the switch works (kept only on failure or if that login wasn't saved as an account). Updates are optional to download automatically: Settings → General.
 - Where accounts live: `~/.claude-profiles/<name>/`, one folder per account.
 - Network: only `api.anthropic.com` (usage), `platform.claude.com` (refreshing an inactive account's login) and GitHub (updates). Tokens never leave the machine otherwise and are never logged.
 - After switching: new `claude` runs use the new account. In VS Code, run **Developer: Reload Window**.

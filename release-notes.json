@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-no-stray-copies",
+    "date": "2026-12-08",
+    "title": "No stray copies of your login",
+    "items": [
+      { "tag": "Improved", "text": "After a switch works, its backup is deleted. A backup is kept only if the switch fails, or if that login wasn't saved as an account." },
+      { "tag": "New", "text": "The README now lists exactly what Switcher reads, writes and sends, with commands to check it yourself." }
+    ]
+  },
+  {
     "id": "2026-12-07-backups-updates",
     "date": "2026-12-07",
     "title": "Backups and updates, your call",
