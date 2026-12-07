@@ -50,7 +50,7 @@ See every account's session and weekly usage, and keep a 5-hour window running o
 - **Most left.** The account with the most usage left is marked, so you know which one to switch to.
 - **Folder accounts.** Give a project folder its own account: Claude Code in VS Code uses it there, whichever account is active.
 - **Yours to arrange.** Rename accounts, give them a colour, pin them to the top, and drag to reorder.
-- **Safe by design.** Credentials are backed up before every switch, never leave your machine except to Anthropic, and are never logged.
+- **Safe by design.** Credentials are backed up before every switch (the newest five are kept), never leave your machine except to Anthropic, and are never logged.
 - **Updates itself.** New versions download in the background; one click installs them.
 
 ## Install
@@ -104,7 +104,8 @@ If a card can't load usage, **Reconnect** retries, or reopens sign-in when the l
 
 - Each account lives in `~/.claude-profiles/<name>/`, with its own `.credentials.json` and `.claude.json`.
 - Switching replaces only the login (`claudeAiOauth` in `~/.claude/.credentials.json`, or the `Claude Code-credentials` Keychain item on macOS) and the account info (`oauthAccount` in `~/.claude.json`).
-- Credentials are backed up to `~/.claude-profiles/.backups/` before every switch.
+- Credentials are backed up to `~/.claude-profiles/.backups/` before every switch (plain files, readable only by you). Only the newest five are kept.
+- Updates come from GitHub Releases. **Settings → General → Download updates automatically** can be turned off: Switcher then only tells you an update exists, and you install it yourself.
 - A folder account runs from its profile folder. Your own setup in `~/.claude` (settings, `CLAUDE.md`, agents, commands, skills, plugins, hooks and session history) is linked into it, so nothing goes missing; the login, policy limits and remote settings stay per account. Switcher never refreshes a folder account's login: Claude Code does that.
 - Usage comes from Anthropic, using each account's own token, at most every 10 minutes per account. Switcher remembers the last answer, and backs off when Anthropic asks it to.
 

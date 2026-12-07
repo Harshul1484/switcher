@@ -17,7 +17,7 @@ So the browser can't reuse an account it's already signed in to. **Add Account**
 No. Switcher replaces only the login (`claudeAiOauth`) and the account info (`oauthAccount`). Every other setting in `~/.claude` and `~/.claude.json` stays as it is, including MCP servers and project history.
 
 **Is it safe? Where do my tokens go?**
-Logins stay on your machine, in `~/.claude-profiles/<name>/` (and the Keychain on macOS). Switcher only talks to Anthropic (`api.anthropic.com` for usage, `platform.claude.com` to refresh an inactive account's login) and to GitHub for updates. It never logs tokens and has no telemetry. Credentials are backed up to `~/.claude-profiles/.backups/` before every switch.
+Logins stay on your machine, in `~/.claude-profiles/<name>/` (and the Keychain on macOS). Switcher only talks to Anthropic (`api.anthropic.com` for usage, `platform.claude.com` to refresh an inactive account's login) and to GitHub for updates. It never logs tokens and has no telemetry. Credentials are backed up to `~/.claude-profiles/.backups/` before every switch, as plain files only you can read, and only the newest five are kept.
 
 **Will switching log Claude Code out?**
 No. Switcher never refreshes the login Claude Code is currently using, because that would rotate its refresh token and sign Claude Code out. It saves the outgoing account's latest tokens before switching.
@@ -41,7 +41,7 @@ It was built against Claude Code 2.1.332. It relies on Claude Code's file format
 No. It's free and MIT-licensed. Use it with your own accounts and within Anthropic's terms.
 
 **How do I update it?**
-It checks GitHub at start and every hour, downloads updates in the background and asks you to restart. On macOS the builds aren't Developer-ID signed, so **Update** opens the download page instead.
+It checks GitHub at start and every hour, downloads updates in the background and asks you to restart. If you'd rather install updates yourself, turn off **Settings → General → Download updates automatically**: Switcher then only tells you an update exists and opens its download page. On macOS the builds aren't Developer-ID signed, so it always works that way there.
 
 **How do I uninstall it?**
 Uninstall the app the usual way for your system. Your accounts stay in `~/.claude-profiles/`; delete that folder too if you don't want them. If you used folder accounts, clear VS Code's *Claude Process Wrapper* setting first.

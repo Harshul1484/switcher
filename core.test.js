@@ -250,7 +250,7 @@ test('labels, colours, pins and order show in the list, are validated, and are c
 
 test('settings have defaults, are validated, and live alongside the session manager config', fileOnly, () => {
   const c = fresh();
-  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, resetAlerts: false, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
+  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, resetAlerts: false, autoUpdate: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
   c.setSettings({ notify: false, shortcut: 'CommandOrControl+Alt+K' });
   assert.deepEqual([c.getSettings().notify, c.getSettings().shortcut], [false, 'CommandOrControl+Alt+K']);
   assert.throws(() => c.setSettings({ shortcut: 'Ctrl+<script>' }), /isn't valid/);
@@ -620,4 +620,28 @@ test('status tag: a sign-in about to run out is flagged before usage tags', () =
   assert.equal(statusTag({ now, expiresAt: now + 2 * 864e5, active: true }).kind, 'warn', 'shown on the active account too');
   assert.equal(statusTag({ now, expiresAt: now + 5 * 864e5 }), null, 'far off: nothing');
   assert.equal(statusTag({ now, expiresAt: now + 864e5, error: 'Expired' }).text, 'Expired');
+});
+
+test('backups: a switch keeps only the newest five, older ones go, unrelated files stay', fileOnly, async () => {
+  const c = fresh();
+  const dir = path.join(home, '.claude-profiles', '.backups');
+  const stamps = ['2026-01-01T00-00-00-000Z', '2026-01-02T00-00-00-000Z', '2026-01-03T00-00-00-000Z', '2026-01-04T00-00-00-000Z',
+    '2026-01-05T00-00-00-000Z', '2026-01-06T00-00-00-000Z', '2026-01-07T00-00-00-000Z', '2026-01-08T00-00-00-000Z'];
+  for (const s of stamps) { fs.mkdirSync(path.join(dir, s), { recursive: true }); fs.writeFileSync(path.join(dir, s, '.credentials.json'), '{}'); }
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'mine'); // not one of ours: left alone
+  c.pruneBackups();
+  assert.deepEqual(fs.readdirSync(dir).sort(), [...stamps.slice(3), 'notes.txt'], 'the 5 newest and the stray file remain');
+  c.pruneBackups(); // nothing left to remove, and a missing folder is fine
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.doesNotThrow(() => c.pruneBackups());
+
+  // and a real switch prunes as it backs up
+  const live = { expiresAt: Date.now() + 864e5 };
+  put('.claude-profiles/a/.credentials.json', { claudeAiOauth: oauth('A', 'a-tok', live) });
+  put('.claude-profiles/b/.credentials.json', { claudeAiOauth: oauth('B', 'b-tok', live) });
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('A', 'a-tok', live) });
+  put('.claude.json', {});
+  for (const s of stamps) fs.mkdirSync(path.join(dir, s), { recursive: true });
+  await c.use('b');
+  assert.equal(fs.readdirSync(dir).length, 5, 'eight old + one new, trimmed to five');
 });

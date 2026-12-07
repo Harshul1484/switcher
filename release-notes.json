@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-07-backups-updates",
+    "date": "2026-12-07",
+    "title": "Backups and updates, your call",
+    "items": [
+      { "tag": "Fixed", "text": "Switcher keeps only the newest five login backups; older ones are deleted. Before, they piled up on every switch." },
+      { "tag": "New", "text": "Settings → General → Download updates automatically. Turn it off and Switcher only tells you an update exists." }
+    ]
+  },
+  {
     "id": "2026-12-04-mac-guide",
     "date": "2026-12-04",
     "title": "Mac screens in the VS Code guide",
