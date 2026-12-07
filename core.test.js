@@ -34,8 +34,8 @@ test('switch swaps only the account, keeps MCP logins, backs up, syncs rotated t
   assert.deepEqual(j('.claude/.credentials.json').mcpOAuth, { srv: 1 });
   assert.deepEqual(j('.claude.json'), { oauthAccount: { emailAddress: 'b@x' }, projects: { p: 1 } });
   assert.equal(j('.claude-profiles/a/.credentials.json').claudeAiOauth.accessToken, 'a-new');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(backupDir, '.credentials.json'))).claudeAiOauth.accessToken, 'a-new');
-  assert.ok(fs.existsSync(path.join(backupDir, '.claude.json')));
+  assert.equal(backupDir, null, 'a switch that worked leaves no extra copy of the tokens: A is saved in its account');
+  assert.ok(!fs.existsSync(path.join(home, '.claude-profiles', '.backups')) || fs.readdirSync(path.join(home, '.claude-profiles', '.backups')).length === 0);
   assert.equal(core.list().profiles.find((p) => p.active).name, 'b');
 });
 
@@ -622,26 +622,44 @@ test('status tag: a sign-in about to run out is flagged before usage tags', () =
   assert.equal(statusTag({ now, expiresAt: now + 864e5, error: 'Expired' }).text, 'Expired');
 });
 
-test('backups: a switch keeps only the newest five, older ones go, unrelated files stay', fileOnly, async () => {
+test('backups: removed after a good switch, kept when it fails or when the login was not saved anywhere', fileOnly, async () => {
   const c = fresh();
-  const dir = path.join(home, '.claude-profiles', '.backups');
-  const stamps = ['2026-01-01T00-00-00-000Z', '2026-01-02T00-00-00-000Z', '2026-01-03T00-00-00-000Z', '2026-01-04T00-00-00-000Z',
-    '2026-01-05T00-00-00-000Z', '2026-01-06T00-00-00-000Z', '2026-01-07T00-00-00-000Z', '2026-01-08T00-00-00-000Z'];
-  for (const s of stamps) { fs.mkdirSync(path.join(dir, s), { recursive: true }); fs.writeFileSync(path.join(dir, s, '.credentials.json'), '{}'); }
-  fs.writeFileSync(path.join(dir, 'notes.txt'), 'mine'); // not one of ours: left alone
-  c.pruneBackups();
-  assert.deepEqual(fs.readdirSync(dir).sort(), [...stamps.slice(3), 'notes.txt'], 'the 5 newest and the stray file remain');
-  c.pruneBackups(); // nothing left to remove, and a missing folder is fine
-  fs.rmSync(dir, { recursive: true, force: true });
-  assert.doesNotThrow(() => c.pruneBackups());
-
-  // and a real switch prunes as it backs up
   const live = { expiresAt: Date.now() + 864e5 };
+  const dir = path.join(home, '.claude-profiles', '.backups');
+  const left = () => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
   put('.claude-profiles/a/.credentials.json', { claudeAiOauth: oauth('A', 'a-tok', live) });
   put('.claude-profiles/b/.credentials.json', { claudeAiOauth: oauth('B', 'b-tok', live) });
-  put('.claude/.credentials.json', { claudeAiOauth: oauth('A', 'a-tok', live) });
   put('.claude.json', {});
-  for (const s of stamps) fs.mkdirSync(path.join(dir, s), { recursive: true });
-  await c.use('b');
-  assert.equal(fs.readdirSync(dir).length, 5, 'eight old + one new, trimmed to five');
+
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('A', 'a-tok', live) }); // A is a saved account
+  assert.equal((await c.use('b')).backupDir, null);
+  assert.deepEqual(left(), [], 'saved login: no leftover backup');
+
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('Z', 'z-tok', live) }); // Z is not saved in Switcher: the backup is its only copy
+  const { backupDir } = await c.use('a');
+  assert.equal(left().length, 1);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(backupDir, '.credentials.json'))).claudeAiOauth.accessToken, 'z-tok');
+
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('A', 'a-tok', live) }); // a failing switch keeps its backup
+  const realRename = fs.renameSync;
+  fs.renameSync = (from, to) => { if (String(to).endsWith(path.join('.claude', '.credentials.json'))) throw new Error('disk full'); return realRename(from, to); };
+  try { await assert.rejects(c.use('b'), /disk full/); } finally { fs.renameSync = realRename; }
+  assert.equal(left().length, 2, 'the failed switch left its backup: the way back');
+});
+
+test('backups: at most five, none older than a week, nothing else in the folder touched', fileOnly, () => {
+  const c = fresh();
+  const dir = path.join(home, '.claude-profiles', '.backups');
+  const iso = (agoMs) => new Date(Date.now() - agoMs).toISOString().replace(/[:.]/g, '-');
+  const recent = [1, 2, 3, 4, 5, 6, 7, 8].map((h) => iso(h * 3600e3)), old = iso(10 * 864e5);
+  for (const n of [...recent, old]) { fs.mkdirSync(path.join(dir, n), { recursive: true }); fs.writeFileSync(path.join(dir, n, '.credentials.json'), '{}'); }
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'mine');
+  c.pruneBackups();
+  assert.deepEqual(fs.readdirSync(dir).sort(), [...recent.slice(0, 5), 'notes.txt'].sort(), 'the five newest stay; the extra recent ones and the 10-day-old one go');
+  fs.rmSync(path.join(dir, recent[0]), { recursive: true });
+  fs.mkdirSync(path.join(dir, old), { recursive: true });
+  c.pruneBackups();
+  assert.ok(!fs.existsSync(path.join(dir, old)), 'old goes even when under the cap');
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.doesNotThrow(() => c.pruneBackups(), 'no folder is fine');
 });

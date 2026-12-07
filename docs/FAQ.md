@@ -17,7 +17,7 @@ So the browser can't reuse an account it's already signed in to. **Add Account**
 No. Switcher replaces only the login (`claudeAiOauth`) and the account info (`oauthAccount`). Every other setting in `~/.claude` and `~/.claude.json` stays as it is, including MCP servers and project history.
 
 **Is it safe? Where do my tokens go?**
-Logins stay on your machine, in `~/.claude-profiles/<name>/` (and the Keychain on macOS). Switcher only talks to Anthropic (`api.anthropic.com` for usage, `platform.claude.com` to refresh an inactive account's login) and to GitHub for updates. It never logs tokens and has no telemetry. Credentials are backed up to `~/.claude-profiles/.backups/` before every switch, as plain files only you can read, and only the newest five are kept.
+Logins stay on your machine, in `~/.claude-profiles/<name>/` (and the Keychain on macOS). Switcher only talks to Anthropic (`api.anthropic.com` for usage, `platform.claude.com` to refresh an inactive account's login) and to GitHub for updates. It never logs tokens and has no telemetry. Before a switch the outgoing login is backed up, and the backup is deleted once the switch works (it stays only if the switch fails, or that login wasn't saved as an account; at most five, none older than a week). The README lists [exactly what it reads, writes and sends](https://github.com/Harshul1484/switcher#what-switcher-does-with-your-tokens).
 
 **Will switching log Claude Code out?**
 No. Switcher never refreshes the login Claude Code is currently using, because that would rotate its refresh token and sign Claude Code out. It saves the outgoing account's latest tokens before switching.

@@ -50,7 +50,7 @@ See every account's session and weekly usage, and keep a 5-hour window running o
 - **Most left.** The account with the most usage left is marked, so you know which one to switch to.
 - **Folder accounts.** Give a project folder its own account: Claude Code in VS Code uses it there, whichever account is active.
 - **Yours to arrange.** Rename accounts, give them a colour, pin them to the top, and drag to reorder.
-- **Safe by design.** Credentials are backed up before every switch (the newest five are kept), never leave your machine except to Anthropic, and are never logged.
+- **Safe by design.** Credentials never leave your machine except to Anthropic, are never logged, and Switcher keeps no stray copies of them. [Exactly what it reads, writes and sends](#what-switcher-does-with-your-tokens) is listed below.
 - **Updates itself.** New versions download in the background; one click installs them.
 
 ## Install
@@ -104,7 +104,7 @@ If a card can't load usage, **Reconnect** retries, or reopens sign-in when the l
 
 - Each account lives in `~/.claude-profiles/<name>/`, with its own `.credentials.json` and `.claude.json`.
 - Switching replaces only the login (`claudeAiOauth` in `~/.claude/.credentials.json`, or the `Claude Code-credentials` Keychain item on macOS) and the account info (`oauthAccount` in `~/.claude.json`).
-- Credentials are backed up to `~/.claude-profiles/.backups/` before every switch (plain files, readable only by you). Only the newest five are kept.
+- Switching: the outgoing login is backed up first, saved into its account, and then the backup is deleted. A backup stays only if the switch fails or that login wasn't saved as an account (then it is the only copy); at most five are kept, none older than a week.
 - Updates come from GitHub Releases. **Settings → General → Download updates automatically** can be turned off: Switcher then only tells you an update exists, and you install it yourself.
 - A folder account runs from its profile folder. Your own setup in `~/.claude` (settings, `CLAUDE.md`, agents, commands, skills, plugins, hooks and session history) is linked into it, so nothing goes missing; the login, policy limits and remote settings stay per account. Switcher never refreshes a folder account's login: Claude Code does that.
 - Usage comes from Anthropic, using each account's own token, at most every 10 minutes per account. Switcher remembers the last answer, and backs off when Anthropic asks it to.
@@ -112,6 +112,36 @@ If a card can't load usage, **Reconnect** retries, or reopens sign-in when the l
 ## Privacy
 
 Switcher talks only to Anthropic (`api.anthropic.com` for usage, `platform.claude.com` to refresh an inactive account's login) and to GitHub for updates. No telemetry, no analytics, no third parties. It never refreshes the login Claude Code is currently using.
+
+## What Switcher does with your tokens
+
+Nothing here needs trust: every line can be checked in the code.
+
+**It reads**
+- Your current login: `~/.claude/.credentials.json` (on macOS the Keychain item `Claude Code-credentials`) and `oauthAccount` in `~/.claude.json`.
+- Each saved account's folder, `~/.claude-profiles/<name>/`.
+
+**It writes**
+- Its own data lives only in `~/.claude-profiles/`: each account's login, a usage cache (numbers only), its settings, and small helper scripts.
+- When you switch, only the two keys `claudeAiOauth` and `oauthAccount` in Claude Code's own files (the Keychain item on macOS). Everything else there is left alone.
+- A backup of the outgoing login while a switch is in progress. A switch that works deletes it; it stays only if the switch failed or that login wasn't saved as an account.
+
+**It sends**
+- Your access token to `api.anthropic.com`, to read each account's usage.
+- An inactive account's refresh token to `platform.claude.com`, only to renew that login. It never refreshes the login Claude Code is using.
+- GitHub is contacted for updates; no tokens go there. No telemetry, no analytics, no other hosts.
+
+**How they are stored.** As plain files that only your user can read, the same as Claude Code's own `~/.claude/.credentials.json` on Windows and Linux. They are not encrypted at rest, because Claude Code has to read these files to use an account. Anyone or anything running as you can read them, so turn on full-disk encryption and keep malware off the machine.
+
+**Check it yourself**
+```sh
+grep -n "fetch(" *.js        # one line: the only function that makes requests (core.js)
+grep -n "TOKEN_URL\|USAGE_URL" core.js   # the two Anthropic addresses it is used with
+grep -n "autoUpdater" main.js           # the update check, the only other network use
+cat package.json | grep -A4 '"dependencies"'
+```
+
+**Updates and downloads.** Updates come from this repository's GitHub Releases. The Windows and macOS installers aren't code-signed (that costs money), so Windows shows a SmartScreen warning and macOS asks you to allow the first launch. If you'd rather decide yourself, turn off **Settings → General → Download updates automatically**: Switcher then only tells you an update exists and opens its release page. You can also build from source ([Development](#development)).
 
 ## Ask an AI about Switcher
 
