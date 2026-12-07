@@ -238,11 +238,23 @@ function openTerminal(configDir, cmd) {
   return { manual };
 }
 
+// Each switch leaves a backup of the outgoing login (plain files, owner-only: they hold tokens), so only the newest few are kept.
+const KEEP_BACKUPS = 5;
+function pruneBackups() {
+  const dir = path.join(root(), '.backups');
+  try {
+    // Names are ISO timestamps, so a plain sort is oldest-first; anything else in the folder is left alone.
+    const stale = fs.readdirSync(dir).filter((n) => /^\d{4}-\d\d-\d\dT/.test(n)).sort().reverse().slice(KEEP_BACKUPS);
+    for (const n of stale) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
+  } catch {} // nothing to prune, or it can't be read: never block a switch over housekeeping
+}
+
 function backup(rawCreds) {
   const dir = path.join(root(), '.backups', new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (rawCreds != null) fs.writeFileSync(path.join(dir, '.credentials.json'), rawCreds, { mode: 0o600 });
   if (fs.existsSync(activeConfigFile())) fs.copyFileSync(activeConfigFile(), path.join(dir, '.claude.json'));
+  pruneBackups();
   return dir;
 }
 
@@ -475,11 +487,11 @@ const configFile = () => path.join(root(), '.switcher.json');
 const readConfig = () => readJson(configFile()) || {};
 const writeConfig = (patch) => writeAtomic(configFile(), JSON.stringify({ ...readConfig(), ...patch }, null, 2));
 
-const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, resetAlerts: false, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
+const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, resetAlerts: false, autoUpdate: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
 const getSettings = () => ({ ...DEFAULT_SETTINGS, ...readConfig().settings });
 function setSettings(patch = {}) {
   const next = getSettings();
-  for (const k of ['startAtLogin', 'notify', 'resetAlerts', 'autoSwitch', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['startAtLogin', 'notify', 'resetAlerts', 'autoUpdate', 'autoSwitch', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
   if ('autoSwitchSkip' in patch) next.autoSwitchSkip = [...new Set([].concat(patch.autoSwitchSkip).map(String))].slice(0, 200); // accounts left out
   if ('shortcut' in patch) {
     const s = String(patch.shortcut ?? '');
@@ -670,5 +682,5 @@ module.exports = {
   list, startLogin, ...api, retryUsage, getSessions, setSessions, keepSessions,
   bind, unbind, configDirFor, refreshFolders, launcherFile,
   getSettings, setSettings, setAccountMeta, reorder, bestAccount, autoSwitchTarget, usageAlerts, resetSoon, expiryAlert, LABEL_COLORS,
-  kcWrite, privateScript, // for the tests; the app only calls kcWrite on macOS
+  kcWrite, privateScript, pruneBackups, // for the tests; the app only calls kcWrite on macOS
 };

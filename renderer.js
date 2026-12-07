@@ -299,6 +299,7 @@ function showSettings() {
   $('startAtLogin').disabled = !settings.loginSupported;
   $('notify').checked = settings.notify;
   $('resetAlerts').checked = settings.resetAlerts;
+  $('autoUpdate').checked = settings.autoUpdate;
   $('resetAlerts').disabled = !settings.notify;
   if (document.activeElement !== $('shortcut')) $('shortcut').value = prettyKey(settings.shortcut);
   $('launcher').value = settings.launcher || '';
@@ -326,6 +327,7 @@ $('startAtLogin').onchange = () => saveSettings({ startAtLogin: $('startAtLogin'
 $('autoSwitch').onchange = () => saveSettings({ autoSwitch: $('autoSwitch').checked });
 $('notify').onchange = () => saveSettings({ notify: $('notify').checked });
 $('resetAlerts').onchange = () => saveSettings({ resetAlerts: $('resetAlerts').checked });
+$('autoUpdate').onchange = () => saveSettings({ autoUpdate: $('autoUpdate').checked });
 $('clearShortcut').onclick = () => saveSettings({ shortcut: '' });
 $('copyLauncher').onclick = async () => {
   await navigator.clipboard.writeText($('launcher').value);

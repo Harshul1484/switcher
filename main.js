@@ -36,6 +36,9 @@ if (process.platform !== 'win32') {
 // shortcut: macOS only installs updates into apps signed with an Apple Developer ID, which these builds aren't,
 // so there the Update button opens the release page; sign the mac build to use quitAndInstall there too.
 const LINK_ONLY = process.platform === 'darwin';
+// Settings → General → Download updates automatically: off means Switcher only says an update exists and opens its release page.
+const linkOnly = () => LINK_ONLY || !core.getSettings().autoUpdate;
+let downloaded = false; // an update is on disk, ready for quitAndInstall
 const RELEASE_PAGE = 'https://github.com/Harshul1484/switcher/releases/tag/v';
 const MAC = process.platform === 'darwin';
 const preload = path.join(__dirname, 'preload.js');
@@ -303,6 +306,7 @@ async function applySettings(patch) {
     throw new Error(`${pretty(next.shortcut)} is already used by another app. Try a different shortcut.`);
   }
   if (next.startAtLogin !== prev.startAtLogin) setLoginItem(next.startAtLogin);
+  if (next.autoUpdate !== prev.autoUpdate && !downloaded && update.state === 'ready') update = {}; // an "available" notice from the other mode
   rebuildTray();
   return settingsForUI();
 }
@@ -334,11 +338,12 @@ const api = {
     if (!app.isPackaged) return { current: app.getVersion(), state: 'dev' };
     if (!BUSY.includes(update.state)) {
       update = { state: 'checking' };
+      autoUpdater.autoDownload = !linkOnly();
       autoUpdater.checkForUpdates().catch(() => { if (update.state === 'checking') update = { state: 'error' }; });
     }
     return { current: app.getVersion(), ...update };
   },
-  installUpdate: () => (LINK_ONLY ? shell.openExternal(RELEASE_PAGE + update.version) : autoUpdater.quitAndInstall(true, true)), // silent install, then relaunch
+  installUpdate: () => (linkOnly() || !downloaded ? shell.openExternal(RELEASE_PAGE + update.version) : autoUpdater.quitAndInstall(true, true)), // silent install, then relaunch
 };
 ipcMain.handle('call', (_e, fn, arg) => {
   if (!Object.hasOwn(api, fn)) throw new Error(`Unknown call ${fn}`);
@@ -367,25 +372,33 @@ else {
     core.keepSessions();
     setInterval(core.keepSessions, 5 * 60e3);
     watchUsage();
+    try { core.pruneBackups(); } catch {} // old installs piled up one backup per switch
     setInterval(watchUsage, 5 * 60e3);
     app.on('activate', showWindow); // macOS: clicking the Dock icon
 
     // Updates come from GitHub Releases (latest.yml / latest-mac.yml / latest-linux.yml); a downloaded update also installs on quit.
     if (!app.isPackaged) return;
-    autoUpdater.autoDownload = !LINK_ONLY;
+    autoUpdater.autoDownload = !linkOnly();
+    autoUpdater.autoInstallOnAppQuit = !linkOnly();
     autoUpdater.on('update-available', (i) => {
-      update = LINK_ONLY ? { state: 'ready', version: i.version } : { state: 'downloading', version: i.version, percent: 0 };
-      if (LINK_ONLY) notify(`Switcher ${i.version} is available.`); // clicking it opens Switcher
+      update = linkOnly() ? { state: 'ready', version: i.version } : { state: 'downloading', version: i.version, percent: 0 };
+      if (linkOnly()) notify(`Switcher ${i.version} is available.`); // clicking it opens Switcher
     });
     autoUpdater.on('download-progress', (p) => (update = { ...update, state: 'downloading', percent: p.percent }));
     autoUpdater.on('update-downloaded', (i) => {
+      downloaded = true;
       update = { state: 'ready', version: i.version };
       notify(`Switcher ${i.version} is ready. Restart to update.`);
     });
     autoUpdater.on('update-not-available', () => (update = { state: 'latest' }));
     autoUpdater.on('error', () => { if (update.state !== 'ready') update = update.state === 'checking' ? { state: 'error' } : {}; }); // offline: retry next round
     // Like other desktop apps: check at start and every hour, download in the background, then offer "Restart to update".
-    const check = () => { if (!BUSY.includes(update.state)) autoUpdater.checkForUpdates().catch(() => {}); };
+    const check = () => {
+      if (BUSY.includes(update.state)) return;
+      autoUpdater.autoDownload = !linkOnly(); // the setting can change while running
+      autoUpdater.autoInstallOnAppQuit = !linkOnly();
+      autoUpdater.checkForUpdates().catch(() => {});
+    };
     check();
     setInterval(check, 3600e3);
   });
