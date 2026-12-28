@@ -250,7 +250,7 @@ test('labels, colours, pins and order show in the list, are validated, and are c
 
 test('settings have defaults, are validated, and live alongside the session manager config', fileOnly, () => {
   const c = fresh();
-  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, resetAlerts: false, autoUpdate: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
+  assert.deepEqual(c.getSettings(), { startAtLogin: false, notify: true, resetAlerts: false, autoUpdate: true, autoSwitch: false, autoSwitchSkip: [], seamless: false, trusted: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false });
   c.setSettings({ notify: false, shortcut: 'CommandOrControl+Alt+K' });
   assert.deepEqual([c.getSettings().notify, c.getSettings().shortcut], [false, 'CommandOrControl+Alt+K']);
   assert.throws(() => c.setSettings({ shortcut: 'Ctrl+<script>' }), /isn't valid/);
@@ -386,6 +386,14 @@ test('the shell launcher (macOS/Linux) sets CLAUDE_CONFIG_DIR only inside a fold
     { cwd, env: { ...env, PWD: cwd }, encoding: 'utf8' });
   assert.equal(run(path.join(proj, 'src')), path.join(home, '.claude-profiles', 'work'));
   assert.equal(run(home), 'none');
+  // seamless switching: a VS Code chat in the folder gets that account's own answer; other runs and an existing --settings are left alone
+  c.setSettings({ seamless: true, trusted: ['work'] });
+  const args = (cwd, ...a) => require('child_process').execFileSync(c.launcherFile(), ['printf', '%s\\n', ...a], { cwd, env: { ...env, PWD: cwd }, encoding: 'utf8' }).trim().split('\n');
+  assert.deepEqual(args(proj, 'x', '--input-format', 'y'), ['x', '--input-format', 'y', '--settings', '{"env":{"CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG":"1"}}']);
+  assert.deepEqual(args(proj, 'auth', 'status'), ['auth', 'status']);
+  assert.deepEqual(args(proj, '--input-format', 'y', '--settings', 'z'), ['--input-format', 'y', '--settings', 'z']);
+  assert.deepEqual(args(home, 'x', '--input-format', 'y'), ['x', '--input-format', 'y']);
+  c.setSettings({ seamless: false });
   await c.use('work');
   assert.equal(run(path.join(proj, 'src')), 'none', 'its account is the active one: no override');
 });
@@ -662,4 +670,124 @@ test('backups: at most five, none older than a week, nothing else in the folder 
   assert.ok(!fs.existsSync(path.join(dir, old)), 'old goes even when under the cap');
   fs.rmSync(dir, { recursive: true, force: true });
   assert.doesNotThrow(() => c.pruneBackups(), 'no folder is fine');
+});
+
+// --- seamless switching ---
+const DIALOG = 'CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG';
+const settingsFile = path.join(home, '.claude', 'settings.json');
+const dialog = () => j('.claude/settings.json').env?.[DIALOG];
+function seamlessSetup(settings) {
+  const c = fresh();
+  for (const n of ['a', 'b', 'x']) {
+    put(`.claude-profiles/${n}/.credentials.json`, { claudeAiOauth: oauth(n, `${n}-tok`) });
+    put(`.claude-profiles/${n}/.claude.json`, { oauthAccount: { emailAddress: `${n}@x` } });
+  }
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('a', 'a-tok') });
+  put('.claude.json', { oauthAccount: { emailAddress: 'a@x' } });
+  fs.rmSync(settingsFile, { force: true });
+  if (settings !== undefined) fs.writeFileSync(settingsFile, settings);
+  return c;
+}
+
+test('seamless: off by default and leaves settings.json alone', fileOnly, async () => {
+  const mine = '{\n    "theme": "dark"\n}';
+  const c = seamlessSetup(mine);
+  assert.equal((await c.use('b')).note, 'Open sessions may stop sending. Seamless switching in Settings keeps them going.');
+  c.syncSeamless();
+  assert.equal(fs.readFileSync(settingsFile, 'utf8'), mine);
+});
+
+test('seamless: open sessions may continue only while a trusted account is active; turning it off restores the file', fileOnly, async () => {
+  const c = seamlessSetup('{\n    "theme": "dark",\n    "env": {\n        "FOO": "1"\n    }\n}\n');
+  const before = fs.readFileSync(settingsFile, 'utf8');
+  c.setSettings({ seamless: true });
+  assert.equal(dialog(), '0', 'nobody is trusted until picked');
+  c.setSettings({ trusted: ['a', 'b'] });
+  assert.equal(dialog(), '1');
+  assert.deepEqual([j('.claude/settings.json').theme, j('.claude/settings.json').env.FOO], ['dark', '1'], 'other settings stay');
+
+  assert.equal((await c.use('b')).note, 'Open sessions continue on it.');
+  assert.equal(dialog(), '1');
+
+  // to an untrusted account: Claude Code must be asking again, with time to notice, before the login changes
+  const p = c.use('x');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(dialog(), '0');
+  c.syncSeamless(); // the timer firing meanwhile must not turn it back on
+  assert.equal(dialog(), '0');
+  assert.equal(j('.claude/.credentials.json').claudeAiOauth.accessToken, 'b-tok', 'the login has not changed yet');
+  assert.match((await p).note, /isn't trusted.*\/fork/);
+  assert.equal(j('.claude/.credentials.json').claudeAiOauth.accessToken, 'x-tok');
+  assert.equal(dialog(), '0');
+
+  await c.use('a');
+  assert.equal(dialog(), '1');
+  put('.claude/.credentials.json', { claudeAiOauth: oauth('stranger', 's') }); // /login outside Switcher
+  c.syncSeamless();
+  assert.equal(dialog(), '0', 'an unknown login is never trusted');
+
+  await c.use('a');
+  c.setSettings({ seamless: false });
+  assert.equal(dialog(), '0', 'running sessions keep a variable that just disappears, so they are told first');
+  await c.use('b'); // waits until they have noticed
+  assert.equal(fs.readFileSync(settingsFile, 'utf8'), before, 'then the file is exactly as it was');
+});
+
+test('seamless: the user\'s own value comes back; no file is fine; a file that is not JSON is refused and nothing changes', fileOnly, async () => {
+  let c = seamlessSetup(JSON.stringify({ env: { [DIALOG]: 'mine' } }));
+  c.setSettings({ seamless: true, trusted: ['a'] });
+  assert.equal(dialog(), '1');
+  c.setSettings({ seamless: false });
+  await new Promise((r) => setTimeout(r, 2700));
+  assert.equal(dialog(), 'mine');
+
+  c = seamlessSetup();
+  c.setSettings({ seamless: true, trusted: ['a'] });
+  assert.equal(dialog(), '1');
+
+  c = seamlessSetup('{ // comment\n}');
+  assert.throws(() => c.setSettings({ seamless: true }), /settings.json is not plain JSON/);
+  assert.equal(c.getSettings().seamless, false, 'the toggle stays off');
+  assert.equal(fs.readFileSync(settingsFile, 'utf8'), '{ // comment\n}');
+});
+
+test('seamless: a switch to an untrusted account stops if the prompt can not be turned back on', fileOnly, async () => {
+  const c = seamlessSetup('{}');
+  c.setSettings({ seamless: true, trusted: ['a'] });
+  fs.writeFileSync(settingsFile, 'broken');
+  await assert.rejects(c.use('x'), /nothing was changed/);
+  assert.equal(j('.claude/.credentials.json').claudeAiOauth.accessToken, 'a-tok');
+});
+
+test('seamless: a hard-linked settings.json stays linked; removing an account removes its trust', fileOnly, async () => {
+  const c = seamlessSetup('{}');
+  fs.linkSync(settingsFile, path.join(home, '.claude-profiles', 'b', 'settings.json'));
+  c.setSettings({ seamless: true, trusted: ['a', 'b'] });
+  assert.equal(j('.claude-profiles/b/settings.json').env[DIALOG], '1');
+  await c.remove('b');
+  assert.deepEqual(c.getSettings().trusted, ['a']);
+});
+
+test('a switch that fails halfway puts the old login back', fileOnly, async () => {
+  const c = seamlessSetup('{}');
+  const real = fs.renameSync;
+  fs.renameSync = (a, b) => { if (b === path.join(home, '.claude.json')) throw new Error('disk full'); return real(a, b); };
+  try { await assert.rejects(c.use('b'), /disk full/); } finally { fs.renameSync = real; }
+  assert.equal(j('.claude/.credentials.json').claudeAiOauth.accessToken, 'a-tok');
+  assert.equal(j('.claude.json').oauthAccount.emailAddress, 'a@x');
+});
+
+test('seamless: the launcher gives a folder account its own answer, only for VS Code chats without --settings', fileOnly, async () => {
+  const c = seamlessSetup('{}');
+  const proj = fs.mkdtempSync(path.join(home, 'proj-')), chat = ['--input-format', 'stream-json', '--setting-sources=user'];
+  c.bind(proj, 'x');
+  assert.deepEqual(c.launchArgs(proj, chat), chat, 'off: untouched');
+  c.setSettings({ seamless: true, trusted: ['a'] });
+  const said = (cwd, args) => { const r = c.launchArgs(cwd, args); return r.length === args.length ? null : JSON.parse(r.at(-1)).env[DIALOG]; };
+  assert.equal(said(proj, chat), '0', 'x is not trusted, though the active account is');
+  c.setSettings({ trusted: ['a', 'x'] });
+  assert.equal(said(proj, chat), '1');
+  assert.equal(said(home, chat), null, 'outside the folder settings.json decides');
+  assert.equal(said(proj, ['auth', 'status']), null);
+  assert.equal(said(proj, [...chat, '--settings', '{}']), null);
 });

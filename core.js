@@ -273,9 +273,23 @@ function syncBack(oauth, k) {
   return kept;
 }
 
-function use(name) {
+async function use(name) {
   checkName(name);
   if (!loadProfile(name)) throw new Error(`"${name}" has no saved login yet.`);
+  // Going to an account that isn't trusted: Claude Code must be asking again before the login changes, or open sessions would
+  // send their history to it. Going to a trusted one: allowed only once the login has changed (syncSeamless below).
+  switching = true;
+  try {
+    if (seamlessOn() && !isTrusted(name) && writeAccountDialog('0')) settleAt = Date.now() + SETTLE;
+    if (settleAt > Date.now() && !(seamlessOn() && isTrusted(name))) await new Promise((r) => setTimeout(r, settleAt - Date.now()));
+    return { ...swap(name), note: switchNote(name) };
+  } finally {
+    switching = false;
+    try { syncSeamless(); } catch {} // follows the login that is active now, also after a failed switch
+  }
+}
+
+function swap(name) {
   const cur = readActiveCreds();
   const curCreds = cur ? parseObj(cur.raw, 'Current credentials') : {};
   if (MAC && cur && !curCreds.claudeAiOauth) throw new Error('Keychain credentials are in a format Switcher does not know; nothing was changed.');
@@ -284,15 +298,89 @@ function use(name) {
   const backupDir = backup(cur?.raw);
   const kept = syncBack(curCreds.claudeAiOauth, activeKey());
   const target = loadProfile(name); // re-read: syncBack may have just refreshed it
-  writeActiveCreds(JSON.stringify({ ...curCreds, claudeAiOauth: target.oauth }), cur?.account);
   if (target.account) config.oauthAccount = target.account;
   else delete config.oauthAccount; // Claude Code refetches it; a stale one would show the wrong email
-  writeAtomic(activeConfigFile(), JSON.stringify(config, null, 2));
+  try {
+    writeActiveCreds(JSON.stringify({ ...curCreds, claudeAiOauth: target.oauth }), cur?.account);
+    writeAtomic(activeConfigFile(), JSON.stringify(config, null, 2));
+  } catch (e) { // half a switch would pair one account's login with the other's name: put the login back
+    if (cur) try { writeActiveCreds(cur.raw, cur.account); } catch {}
+    throw e;
+  }
   try { refreshFolders(); } catch {} // the folders' launcher depends on which account is active
   // It worked, and the outgoing login now lives in its account, so the backup is only another plain copy of tokens: remove it.
   // If the outgoing login wasn't saved as an account, the backup is the only copy and stays; a failed switch threw before here.
   if (kept || !curCreds.claudeAiOauth) { fs.rmSync(backupDir, { recursive: true, force: true }); return { backupDir: null }; }
   return { backupDir };
+}
+
+// --- seamless switching (Settings; off by default) ---
+// Claude Code records which account started a session and refuses to send it under another one. It documents a way to turn that
+// prompt off, CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG, and re-reads `env` in the user's settings.json in running sessions. So while a
+// trusted account is active we set it there, and open sessions carry on in the same process with the same id; on any other account
+// it is "0" and Claude Code asks as usual. Session files are never touched. Trusted = may receive conversations started elsewhere.
+const DIALOG = 'CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG';
+const SETTLE = 2500; // running sessions notice a settings change after about 0.7 s
+let switching = false, settleAt = 0; // settleAt: when running sessions will have noticed the last "0"
+const seamlessOn = () => getSettings().seamless;
+const isTrusted = (name) => getSettings().trusted.includes(name);
+
+// Sets the variable (null puts back what was there before us). Returns whether the file changed. Throws, changing nothing, when
+// settings.json isn't plain JSON.
+function writeAccountDialog(value) {
+  const { dialogBefore } = readConfig(); // { value } once we've written it: what the user had, if anything
+  if (value === null && !dialogBefore) return false;
+  let f = path.join(os.homedir(), '.claude', 'settings.json');
+  const st = fs.statSync(f, { throwIfNoEntry: false });
+  if (st) f = fs.realpathSync(f); // often a link into a dotfiles folder: change the file, keep the link
+  const raw = st ? fs.readFileSync(f, 'utf8') : '';
+  const o = raw.trim() ? parseObj(raw, '~/.claude/settings.json') : {};
+  if (o.env !== undefined && (!o.env || typeof o.env !== 'object' || Array.isArray(o.env))) throw new Error('"env" in ~/.claude/settings.json is not an object; nothing was changed.');
+  const was = o.env?.[DIALOG], next = value === null ? dialogBefore.value : value;
+  if (!dialogBefore) writeConfig({ dialogBefore: { value: was } });
+  if (was !== next) {
+    o.env = { ...o.env, [DIALOG]: next };
+    if (next === undefined) delete o.env[DIALOG];
+    if (!Object.keys(o.env).length) delete o.env;
+    const json = JSON.stringify(o, null, /^\{\r?\n([ \t]+)/.exec(raw)?.[1] || 2) + '\n';
+    if (st?.nlink > 1) fs.writeFileSync(f, json); // hard-linked into folder accounts (see shareSetup): a rename would cut the link
+    else { writeAtomic(f, json); if (st) fs.chmodSync(f, st.mode); }
+  }
+  if (value === null) writeConfig({ dialogBefore: undefined });
+  return was !== next;
+}
+
+// Match the variable to the settings and the active login. Also run on a timer, for a login changed outside Switcher.
+function syncSeamless() {
+  if (switching) return;
+  if (!seamlessOn()) {
+    if (!readConfig().dialogBefore) return;
+    // Running sessions keep a variable that merely disappears from the file, so tell them "0" first and restore the file after.
+    if (writeAccountDialog('0')) {
+      settleAt = Date.now() + SETTLE;
+      setTimeout(() => { try { syncSeamless(); } catch {} }, SETTLE + 50).unref();
+    } else if (Date.now() >= settleAt) writeAccountDialog(null);
+    return;
+  }
+  const active = names().find(isActive);
+  writeAccountDialog(active && isTrusted(active) ? '1' : '0');
+}
+
+// What a switch means for open sessions, shown after "Now using X."
+function switchNote(name) {
+  if (!seamlessOn()) return 'Open sessions may stop sending. Seamless switching in Settings keeps them going.';
+  if (!isTrusted(name)) return "It isn't trusted, so open sessions won't send. Run /fork in them to continue in a copy.";
+  try { switching = false; syncSeamless(); } catch (e) { return `Open sessions won't continue: ${e.message}`; }
+  return 'Open sessions continue on it.';
+}
+
+// A folder account's session can differ from the active account, so the launcher overrides the variable for it (--settings beats the
+// user's file). Only for VS Code's chat runs (--input-format), and never on top of a --settings already there.
+const folderDialog = (name) => (seamlessOn() ? JSON.stringify({ env: { [DIALOG]: isTrusted(name) ? '1' : '0' } }) : null);
+function launchArgs(cwd, args) {
+  const dir = configDirFor(cwd), s = dir && folderDialog(path.basename(dir));
+  const has = (flag) => args.some((a) => a === flag || a.startsWith(`${flag}=`));
+  return s && has('--input-format') && !has('--settings') ? [...args, '--settings', s] : args;
 }
 
 function kcDelete(service) {
@@ -313,6 +401,8 @@ function remove(name) {
   delete accounts[name];
   for (const f of foldersOf(name, projects)) delete projects[f];
   writeConfig({ accounts, order: order.filter((n) => n !== name), projects });
+  if (isTrusted(name)) writeConfig({ settings: { ...getSettings(), trusted: getSettings().trusted.filter((n) => n !== name) } }); // a new account may reuse the name
+  try { syncSeamless(); } catch {}
   refreshFolders();
 }
 
@@ -495,18 +585,24 @@ const configFile = () => path.join(root(), '.switcher.json');
 const readConfig = () => readJson(configFile()) || {};
 const writeConfig = (patch) => writeAtomic(configFile(), JSON.stringify({ ...readConfig(), ...patch }, null, 2));
 
-const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, resetAlerts: false, autoUpdate: true, autoSwitch: false, autoSwitchSkip: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
+const DEFAULT_SETTINGS = { startAtLogin: false, notify: true, resetAlerts: false, autoUpdate: true, autoSwitch: false, autoSwitchSkip: [], seamless: false, trusted: [], shortcut: 'CommandOrControl+Shift+Alt+S', trayHintShown: false };
 const getSettings = () => ({ ...DEFAULT_SETTINGS, ...readConfig().settings });
 function setSettings(patch = {}) {
   const next = getSettings();
-  for (const k of ['startAtLogin', 'notify', 'resetAlerts', 'autoUpdate', 'autoSwitch', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['startAtLogin', 'notify', 'resetAlerts', 'autoUpdate', 'autoSwitch', 'seamless', 'trayHintShown']) if (k in patch) next[k] = !!patch[k];
   if ('autoSwitchSkip' in patch) next.autoSwitchSkip = [...new Set([].concat(patch.autoSwitchSkip).map(String))].slice(0, 200); // accounts left out
+  if ('trusted' in patch) next.trusted = [...new Set([].concat(patch.trusted).map(String))].slice(0, 200); // may continue open sessions
   if ('shortcut' in patch) {
     const s = String(patch.shortcut ?? '');
     if (s.length > 60 || !/^[\w+\-=[\];',./\\`]*$/.test(s)) throw new Error("That shortcut isn't valid.");
     next.shortcut = s;
   }
+  const prev = readConfig().settings;
   writeConfig({ settings: next });
+  if ('seamless' in patch || 'trusted' in patch) {
+    try { syncSeamless(); } catch (e) { writeConfig({ settings: prev }); throw e; } // e.g. settings.json isn't JSON: the switch stays as it was
+    try { refreshFolders(); } catch {} // the launcher carries each folder account's trust
+  }
   return next;
 }
 
@@ -601,9 +697,10 @@ function refreshFolders() {
   for (const name of new Set(Object.values(projects))) if (fs.existsSync(profileDir(name))) shareSetup(profileDir(name));
   if (process.platform === 'win32') return;
   const cases = Object.keys(projects).filter((f) => !isActive(projects[f])).sort((a, b) => b.length - a.length)
-    .map((f) => `  ${shq(f)}|${shq(f)}/*) CLAUDE_CONFIG_DIR=${shq(profileDir(projects[f]))}; export CLAUDE_CONFIG_DIR ;;`);
+    .map((f) => `  ${shq(f)}|${shq(f)}/*) CLAUDE_CONFIG_DIR=${shq(profileDir(projects[f]))}; export CLAUDE_CONFIG_DIR${seamlessOn() ? `; s=${shq(folderDialog(projects[f]))}` : ''} ;;`);
+  const pass = seamlessOn() ? ['case "${s:+ $* }" in *" --settings"*) ;; *" --input-format"*) set -- "$@" --settings "$s" ;; esac'] : []; // = launchArgs
   writeAtomic(launcherFile(), ['#!/bin/sh', '# Written by Switcher: starts Claude Code with the account set for the folder it runs in.',
-    'case "$PWD" in', ...cases, 'esac', 'exec "$@"', ''].join('\n'));
+    's=', 'case "$PWD" in', ...cases, 'esac', ...pass, 'exec "$@"', ''].join('\n'));
   fs.chmodSync(launcherFile(), 0o755);
 }
 
@@ -688,6 +785,7 @@ const api = { use: serial(use), remove: serial(remove), relogin: serial(relogin)
 
 module.exports = {
   list, startLogin, ...api, retryUsage, getSessions, setSessions, keepSessions,
+  syncSeamless, launchArgs,
   bind, unbind, configDirFor, refreshFolders, launcherFile,
   getSettings, setSettings, setAccountMeta, reorder, bestAccount, autoSwitchTarget, usageAlerts, resetSoon, expiryAlert, LABEL_COLORS,
   kcWrite, privateScript, pruneBackups, // for the tests; the app only calls kcWrite on macOS

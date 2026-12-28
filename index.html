@@ -63,6 +63,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
           Auto switch
         </button>
+        <button type="button" class="nav-item" data-pane="paneSeamless">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+          Seamless
+        </button>
         <button type="button" class="nav-item" data-pane="paneGeneral">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
           General
@@ -94,11 +98,25 @@
         <div class="setting">
           <div>
             <label for="autoSwitch">Switch when the active account runs out</label>
-            <small>Moves to the account with the most left. Reload VS Code to apply.</small>
+            <small>Moves to the account with the most left.</small>
           </div>
           <input type="checkbox" role="switch" class="switch" id="autoSwitch">
         </div>
         <div id="autoList" role="group" aria-label="Accounts that take part"></div>
+      </section>
+
+      <section id="paneSeamless" class="pane" aria-labelledby="paneSeamlessTitle" hidden>
+        <h3 id="paneSeamlessTitle">Seamless switching</h3>
+        <div class="setting">
+          <div>
+            <label for="seamless">Seamless Session Switching</label>
+            <small>Open Claude Code sessions continue on the account you switch to.</small>
+          </div>
+          <input type="checkbox" role="switch" class="switch" id="seamless">
+        </div>
+        <small id="seamlessErr" class="err" role="alert"></small>
+        <p class="pane-intro trust-intro">Trusted accounts get the earlier messages of your open sessions. Their organization's admins may be able to read them.</p>
+        <div id="trustList" role="group" aria-label="Trusted accounts"></div>
       </section>
 
       <section id="paneGeneral" class="pane" aria-labelledby="paneGeneralTitle" hidden>

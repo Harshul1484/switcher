@@ -292,7 +292,20 @@ function autoList() {
   }));
 }
 
+// Seamless switching: the accounts that may continue open sessions (none until you pick them).
+function trustList() {
+  const on = settings.trusted || [];
+  $('trustList').replaceChildren(...data.profiles.filter((p) => p.ready).map((p) => {
+    const box = el('input', { type: 'checkbox', className: 'switch', id: `trust-${p.name}`, checked: on.includes(p.name), disabled: !settings.seamless });
+    box.setAttribute('role', 'switch');
+    box.onchange = () => saveSettings({ trusted: box.checked ? [...on, p.name] : on.filter((n) => n !== p.name) }, 'seamlessErr');
+    return el('div', { className: 'setting' }, el('div', {}, el('label', { htmlFor: box.id, textContent: labelOf(p) }), el('small', { textContent: [p.email, p.org].filter(Boolean).join(' · ') })), box);
+  }));
+}
+
 function showSettings() {
+  $('seamless').checked = !!settings.seamless;
+  trustList();
   $('autoSwitch').checked = !!settings.autoSwitch;
   autoList();
   $('startAtLogin').checked = settings.startAtLogin;
@@ -314,16 +327,19 @@ async function loadSettings() {
 
 const SHORTCUT_HINT = $('settingsHint').textContent;
 const shortcutHint = (text = SHORTCUT_HINT, err = false) => { $('settingsHint').textContent = text; $('settingsHint').classList.toggle('err', err); };
-async function saveSettings(patch) {
+async function saveSettings(patch, errId) {
+  if (errId) $(errId).textContent = '';
   try {
     settings = await window.call('setSettings', patch);
     shortcutHint();
   } catch (e) {
-    shortcutHint(clean(e), true);
+    if (errId) $(errId).textContent = clean(e);
+    else shortcutHint(clean(e), true);
   }
   showSettings();
 }
 $('startAtLogin').onchange = () => saveSettings({ startAtLogin: $('startAtLogin').checked });
+$('seamless').onchange = () => saveSettings({ seamless: $('seamless').checked }, 'seamlessErr');
 $('autoSwitch').onchange = () => saveSettings({ autoSwitch: $('autoSwitch').checked });
 $('notify').onchange = () => saveSettings({ notify: $('notify').checked });
 $('resetAlerts').onchange = () => saveSettings({ resetAlerts: $('resetAlerts').checked });
@@ -418,6 +434,7 @@ async function refresh() {
   data = d;
   render();
   autoList();
+  trustList();
   folderPane();
   loadUsage();
 }
@@ -445,7 +462,7 @@ async function use(name) {
   const r = await run('use', name);
   if (r === false) return;
   const p = data.profiles.find((x) => x.name === name);
-  say(`Now using ${p ? labelOf(p) : name}. Reload VS Code to apply.`);
+  say(`Now using ${p ? labelOf(p) : name}. ${r.note}`);
   refresh();
 }
 

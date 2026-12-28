@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-29-seamless-switching",
+    "date": "2026-12-29",
+    "title": "Switch without losing your session",
+    "items": [
+      { "tag": "New", "text": "Seamless switching (Settings → Seamless): open Claude Code sessions carry on when you switch to an account you trust. Running commands and subagents keep going." },
+      { "tag": "Improved", "text": "After a switch, Switcher says what happens to your open sessions." },
+      { "tag": "Fixed", "text": "A switch that fails halfway puts your old login back." }
+    ]
+  },
+  {
     "id": "2026-12-08-no-stray-copies",
     "date": "2026-12-08",
     "title": "No stray copies of your login",

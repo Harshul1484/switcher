@@ -14,7 +14,7 @@ if (process.platform === 'win32' && path.isAbsolute(launch[0] || '') && /^claude
   app.disableHardwareAcceleration();
   app.setPath('userData', path.join(os.tmpdir(), 'switcher-launcher')); // stay out of the running app's browser profile
   const dir = core.configDirFor(process.cwd());
-  const child = cp.spawn(launch[0], launch.slice(1), { stdio: 'inherit', windowsHide: true, env: dir ? { ...process.env, CLAUDE_CONFIG_DIR: dir } : process.env });
+  const child = cp.spawn(launch[0], core.launchArgs(process.cwd(), launch.slice(1)), { stdio: 'inherit', windowsHide: true, env: dir ? { ...process.env, CLAUDE_CONFIG_DIR: dir } : process.env });
   child.on('error', (e) => { process.stderr.write(`Switcher couldn't start Claude Code: ${e.message}\n`); app.exit(1); });
   child.on('exit', (code) => app.exit(code ?? 1));
   return; // CommonJS module: skip the app below
@@ -154,7 +154,7 @@ async function useAccount(name) {
   changed();
   if (!win?.isFocused()) {
     const p = core.list().profiles.find((x) => x.name === name);
-    notify(`Now using ${p ? labelOf(p) : name}. Reload VS Code to apply.`);
+    notify(`Now using ${p ? labelOf(p) : name}. ${r.note}`);
   }
   return r;
 }
@@ -165,6 +165,7 @@ const lastUsage = {};
 const expiredSeen = new Set();
 const announced = new Set(); // reset reminders and expiry warnings already shown (each key is one reset or one expiry)
 async function watchUsage() {
+  try { core.syncSeamless(); } catch {} // the login may have changed outside Switcher (/login)
   let profiles = [];
   try { profiles = core.list().profiles.filter((p) => p.ready); } catch { return; }
   for (const p of profiles) {
@@ -195,18 +196,17 @@ async function watchUsage() {
   rebuildTray();
 }
 
-// Auto switch (Settings): the active account ran out, so move to the one with the most left. Claude Code picks the new login
-// up on its next start, hence the reload hint.
+// Auto switch (Settings): the active account ran out, so move to the one with the most left. r.note says what that means for open sessions.
 let autoSwitchErr = '';
 async function autoSwitch() {
   const to = core.autoSwitchTarget();
   if (!to) return;
   const all = core.list().profiles, from = all.find((p) => p.active), next = all.find((p) => p.name === to);
   try {
-    await core.use(to);
+    const r = await core.use(to);
     autoSwitchErr = '';
     changed();
-    notify(`Switched to ${labelOf(next)}: ${labelOf(from)} hit its limit. Reload VS Code to apply.`);
+    notify(`Switched to ${labelOf(next)}: ${labelOf(from)} hit its limit. ${r.note}`);
   } catch (e) {
     if (e.message !== autoSwitchErr) notify(`Couldn't switch to ${labelOf(next)}. ${e.message}`); // once per distinct error, not every 5 minutes
     autoSwitchErr = e.message;
