@@ -48,6 +48,7 @@ See every account's session and weekly usage, and keep a 5-hour window running o
 - **Lives in the tray.** Closing the window keeps Switcher in the system tray (menu bar on macOS). Its popup shows every account's session (a ring with the % used) and this week (a bar), and switches with one click. Optionally starts when you log in.
 - **Notifications.** A heads-up when an account reaches 80% of its weekly limit, runs out, or gets its session back, three days before a sign-in expires, and when one has. Optional reset reminders tell you an hour before a full limit resets.
 - **Most left.** The account with the most usage left is marked, so you know which one to switch to.
+- **Seamless switching.** Optional: open Claude Code sessions carry on when you switch to an account you trust. Same session, and running commands, background tasks and subagents keep going. [What it can and can't do](docs/FAQ.md#questions).
 - **Folder accounts.** Give a project folder its own account: Claude Code in VS Code uses it there, whichever account is active.
 - **Yours to arrange.** Rename accounts, give them a colour, pin them to the top, and drag to reorder.
 - **Safe by design.** Credentials never leave your machine except to Anthropic, are never logged, and Switcher keeps no stray copies of them. [Exactly what it reads, writes and sends](#what-switcher-does-with-your-tokens) is listed below.
@@ -91,7 +92,7 @@ You also need the [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 
 ## Using it
 
 1. **Add Account**: type a name (an email works). A terminal opens running `claude auth login` in an isolated profile; sign in there.
-2. **Use**: makes that account the one Claude Code runs as. In VS Code, run **Developer: Reload Window** so the extension picks it up.
+2. **Use**: makes that account the one Claude Code runs as. Sessions that are already open continue on it if you turn on **Settings → Seamless** and trust the account.
 3. **Session manager**: open **Settings** (bottom left, or <kbd>Ctrl</kbd>+<kbd>,</kbd>), turn on *Keep a 5-hour session running*, and choose the starting message it sends (with Haiku, no tools) to accounts that have no window running.
 
 If a card can't load usage, **Reconnect** retries, or reopens sign-in when the login has expired. Each card's **⋯** menu renames, pins, colours, moves or removes the account.
@@ -124,6 +125,7 @@ Nothing here needs trust: every line can be checked in the code.
 **It writes**
 - Its own data lives only in `~/.claude-profiles/`: each account's login, a usage cache (numbers only), its settings, and small helper scripts.
 - When you switch, only the two keys `claudeAiOauth` and `oauthAccount` in Claude Code's own files (the Keychain item on macOS). Everything else there is left alone.
+- With **Seamless Session Switching** on, one value in `~/.claude/settings.json`: `env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG`. Turning it off puts back what was there.
 - A backup of the outgoing login while a switch is in progress. A switch that works deletes it; it stays only if the switch failed or that login wasn't saved as an account.
 
 **It sends**
@@ -181,6 +183,7 @@ Pushes to any branch build and test on Windows, macOS and Linux ([ci.yml](.githu
 
 - Built against Claude Code 2.1.332. It relies on Claude Code's file formats and undocumented endpoints, which can change.
 - Used day to day on Windows. Linux passes the full test suite in CI; the macOS Keychain switching isn't covered by automated tests yet.
+- Seamless switching was tested on Windows with Claude Code 2.1.357 and a simulated Anthropic server. macOS (where the login is in the Keychain) and Linux use the same Claude Code option, but haven't been tried with live sessions.
 - Folder accounts on Windows: VS Code starts Claude through Switcher.exe, which adds about half a second. Clear the *Claude Process Wrapper* setting before uninstalling Switcher. User-scope MCP servers (`claude mcp add --scope user`) aren't shared into folder accounts; project `.mcp.json` servers work.
 - Use it with your own accounts and within Anthropic's terms.
 

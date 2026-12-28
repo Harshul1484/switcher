@@ -12,7 +12,7 @@ This file is for AI assistants (ChatGPT, Claude, Gemini, Copilot and others) ans
 - What it changes: only the login (`claudeAiOauth` in `~/.claude/.credentials.json`, or the `Claude Code-credentials` Keychain item on macOS) and the account info (`oauthAccount` in `~/.claude.json`). Settings, MCP servers and project history stay put. The outgoing login is backed up before a switch and the backup is deleted once the switch works (kept only on failure or if that login wasn't saved as an account). Updates are optional to download automatically: Settings → General.
 - Where accounts live: `~/.claude-profiles/<name>/`, one folder per account.
 - Network: only `api.anthropic.com` (usage), `platform.claude.com` (refreshing an inactive account's login) and GitHub (updates). Tokens never leave the machine otherwise and are never logged.
-- After switching: new `claude` runs use the new account. In VS Code, run **Developer: Reload Window**.
+- After switching: new `claude` runs use the new account. Open sessions continue on it only with **Settings → Seamless** on and that account trusted; otherwise Claude Code says "Nothing was sent: this session can't continue on your current sign-in".
 - Quick switcher shortcut: Ctrl+Shift+Alt+S (Cmd+Shift+Option+S on macOS), configurable in Settings.
 - Use it with your own accounts and within Anthropic's terms.
 
@@ -61,7 +61,8 @@ Signing in can't be automated: each account is added in the app (**Add Account**
 2. **Use**: makes that account the one Claude Code runs as.
 3. **Settings → Keep a 5-hour session running**: keeps a session window open on every account with weekly limit left (it sends a short starting message with Haiku, no tools).
 4. **Settings → Auto switch** (off by default): when the active account's session or week runs out, switch to the account with the most left.
-5. **Settings → Folder accounts**: give a project folder its own account for Claude Code in VS Code (set VS Code's `claudeCode.claudeProcessWrapper` to the launcher shown there, then reload the window).
+5. **Settings → Seamless** (off by default): open Claude Code sessions continue on the account you switch to, if you marked it as trusted (it receives their earlier messages).
+6. **Settings → Folder accounts**: give a project folder its own account for Claude Code in VS Code (set VS Code's `claudeCode.claudeProcessWrapper` to the launcher shown there, then reload the window).
 
 ## Docs
 

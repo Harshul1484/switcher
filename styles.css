@@ -125,6 +125,7 @@ button.link { background: transparent; border-color: transparent; padding: 0 8px
 .row > div .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font: 400 13px/1.4 var(--sans); color: var(--muted); }
 .folder { display: inline-block; max-width: 160px; padding: 1px 10px; border-radius: 9999px; background: var(--pill); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane-intro { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.trust-intro { margin-top: 16px; }
 
 /* Card ⋯ menu */
 .row { position: relative; }
